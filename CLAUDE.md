@@ -969,10 +969,28 @@ housekeeping.
     - `data/raw/repos` (Prowler, Checkov and ScoutSuite clones), already
       processed into `l2_misconfig_catalog.csv`. Re-clone them from GitHub
       before re-running A2.
-- **D6 materials generated (2026-11-26):** 24 public CVEs (3 strata × 8),
-  6 formats, a 6×6 Williams Latin square and 144 stimulus cards
-  (`outputs/d6_stimulus_cards.html`). The cards show no KEV status; the
-  answer key is in `d6_stimuli.csv`.
+- **D6 materials and amendment 1 (2026-11-26, FINAL, before any participant):**
+  - **Delivery:** six Google Forms from the user's blueprint
+    (`reports/d6_form_blueprint.csv`). Decision time is not measured. The
+    amendment fixes the Q2 options, the trust items and the training checks.
+  - **Problems found in the first card set** (commit 37b2dcd) and fixed:
+    - **Every card showed the model's rank,** so Q1, the primary outcome,
+      could be read off the card. Cards now hide the score and rank, and F0
+      is renamed "No explanation".
+    - **The Q2 key was CVSS on about 90% of cards,** from the
+      training-background artefact. SHAP now uses the test-era background,
+      and the EBM is centred on it. The registered "top SHAP group" key for
+      F0/F3 turned into "text" on 24/24 cards (64 text features out-sum the
+      other groups), so it was replaced by the top single feature.
+    - **Top-10 CVEs came first in their block;** order within blocks is now
+      shuffled.
+    - **The Q1 key used the 10-seed mean rank,** but the cards explain seed
+      0. The key is now seed 0; no answer changed.
+  - **Outputs:**
+    - 150 PNG cards in `outputs/d6_cards/` (`G{g}_{pos}.png`, `TRAIN_0k.png`);
+    - parser `src/explainability/d6_responses.py`, with 10 tests run on a
+      FAKE sample in `tests/fixtures/d6/`;
+    - participant texts in `reports/d6_participant_materials.md`.
 - **D6 cannot be run here.** It needs CSO engineers. A protocol was written
   (`reports/d6_human_study_protocol.md`) along with a public-CVE materials
   generator. No participant data exists, and none is simulated.
@@ -1087,7 +1105,7 @@ from CISA KEV. See `src/misconfig/normaliser.py` for the severity mapping and
 - [x] D3: counterfactuals (DiCE on L3, EPSS trigger on L1)
 - [x] D4: interpretable models (EBM, RuleFit, GOSDT)
 - [x] D5: stability and agreement (H6 supported)
-- [ ] D6: human study (protocol and materials done; participants not yet run)
+- [ ] D6: human study (protocol, amendment 1, cards, forms blueprint and parser done; participants not yet run)
 
 **Update this checklist as experiments complete.**
 

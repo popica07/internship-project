@@ -4,7 +4,7 @@
 collected.** Nothing in this repository simulates or invents participant
 responses. Results are reported as "not yet collected" until real sessions
 have taken place.
-**Amendment 1 (2026-11-26, DRAFT):** `reports/d6_amendment_1.md` covers Google Forms delivery, the Q2 options, the trust items, optional card questions and decision time, and lists problems in the stimuli to fix before the first participant.
+**Amendment 1 (2026-11-26, FINAL, before any participant):** `reports/d6_amendment_1.md` covers Google Forms delivery (no decision time), the Q2 options and keys, the trust items, optional card questions and training checks. It also records the stimulus fixes: cards hide the model's output, explanations use a test-era background, and card order within blocks is shuffled. Where this protocol and the amendment differ, the amendment applies.
 **Design registered:** Study D addendum, `reports/analysis_plan_preregistration.md`
 (commit c0a3ee1). This document expands that design. It does not change it.
 

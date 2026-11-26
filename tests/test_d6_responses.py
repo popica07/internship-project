@@ -68,3 +68,19 @@ def test_blank_cards_trigger_exclusion(tmp_path):
 def test_file_name_must_carry_group(tmp_path):
     with pytest.raises(ValueError, match="group_<1-6>"):
         r.read_export(_variant(tmp_path, lambda d: d, name="responses.csv"), allow_sample=True)
+
+
+def test_real_export_with_format_names(tmp_path):
+    names = dict(zip([f"Format {chr(65 + i)}" for i in range(6)], r.FORMAT_NAMES.values()))
+    path = _variant(tmp_path, lambda d: d.rename(columns=lambda c: next(
+        (c.replace(k, v) for k, v in names.items() if f"[{k}]" in c), c)), name="group_1.csv")
+    long = r.read_export(path)
+    assert set(long.loc[long.kind == "rank", "format"]) == set(r.FORMAT_NAMES)
+
+
+def test_card_images_match_design():
+    root = Path(__file__).resolve().parents[1] / "outputs" / "d6_cards"
+    if not root.exists():
+        pytest.skip("card images not generated")
+    expected = {f"G{g}_{p:02d}.png" for g in range(1, 7) for p in range(1, 25)} | {f"TRAIN_0{k}.png" for k in range(1, 7)}
+    assert expected == {p.name for p in root.glob("*.png")}

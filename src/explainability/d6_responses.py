@@ -35,7 +35,7 @@ MIN_CARDS_COMPLETED = 18                 # protocol §7 exclusion
 # Participant-facing format names. They must match the debrief grid rows and
 # the card headings exactly (amendment 1, A5).
 FORMAT_NAMES = {
-    "F0": "Score only",
+    "F0": "No explanation",
     "F1": "SHAP chart",
     "F2": "LIME chart",
     "F3": "What-if (counterfactual)",
@@ -50,8 +50,9 @@ Q2_OPTIONS = {
     "Description text (keywords)": "text",
     "Can't tell from this card": "cant_tell",
 }
-# The answer key for "which factor contributed most", per format (protocol §6, T2).
-Q2_KEY_COLUMN = {"F0": "T2_top_group_F0_F3", "F3": "T2_top_group_F0_F3", "F1": "T2_top_factor_F1_F5",
+# The answer key for "which factor contributed most", per format (protocol §6, T2, as amended:
+# F0/F3 use the top single SHAP feature, not the top group; amendment 1, B2).
+Q2_KEY_COLUMN = {"F0": "T2_top_factor_F1_F5", "F3": "T2_top_factor_F1_F5", "F1": "T2_top_factor_F1_F5",
                  "F5": "T2_top_factor_F1_F5", "F2": "T2_top_factor_F2", "F4": "T2_top_factor_F4"}
 TRAINING_FORMAT = {f"T0{k + 1}": f"F{k}" for k in range(6)}     # T01 shows F0, ..., T06 shows F5
 TRAINING_CHECKS = ["T01_Q1", "T02_Q1"]                         # amendment 1, A6
@@ -86,13 +87,11 @@ def blueprint() -> pd.DataFrame:
 
 
 def card_order() -> pd.DataFrame:
-    """Position C01..C24 -> CVE, block and stratum. Blocks are in order; within a block, the d6_stimuli.csv order."""
+    """Position C01..C24 -> CVE, block and stratum, from the `position` column of d6_stimuli.csv (amendment B3)."""
     s = pd.read_csv(STIMULI)
     s["block_n"] = s.block.str.extract(r"(\d+)").astype(int)[0]
-    s = s.sort_values("block_n", kind="stable")
-    s["within"] = s.groupby("block_n").cumcount()
-    s["position"] = (s.block_n - 1) * CARDS_PER_BLOCK + s.within + 1
     assert sorted(s.position) == list(range(1, N_CARDS + 1)), "stimuli do not fill 24 positions"
+    assert ((s.position - 1) // CARDS_PER_BLOCK + 1 == s.block_n).all(), "a position falls outside its block"
     return s.set_index("position")
 
 
