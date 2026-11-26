@@ -9,10 +9,10 @@ md("""# D6 — Human evaluation of explanation formats (materials only)
 - **Within-subject**, six explanation formats:
   - F0: score only (control);
   - F1: SHAP waterfall;
-  - F2: LIME bars;
-  - F3: group-level summary;
-  - F4: EBM shape terms;
-  - F5: counterfactual / EPSS trigger.
+  - F2: LIME bar chart;
+  - F3: counterfactual what-if (EPSS trigger);
+  - F4: EBM term contributions;
+  - F5: plain-language summary of the top-3 SHAP factors.
 - 24 public CVEs in 3 rank strata (top-10, rank 11–500, below 500) × 8, split into 6 blocks.
 - A 6×6 Williams Latin square balances format order and carry-over.
 - **Measures:**

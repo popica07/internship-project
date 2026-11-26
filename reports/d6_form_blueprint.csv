@@ -1,0 +1,173 @@
+section,question_id,question_title,type,options,required,image,notes
+1 Consent,CONSENT1,"I have read the information sheet. I understand that participation is voluntary, anonymous, and that I can stop at any time without giving a reason.",Multiple choice,Yes|No,Yes,,Go to section based on answer: Yes -> next section; No -> Submit form
+1 Consent,CONSENT2,I agree that my anonymous answers may be used in a Master's thesis.,Multiple choice,Yes|No,Yes,,
+2 About you,ROLE,Your role,Multiple choice,Vulnerability management|Cloud security|Security operations|Security architecture|Other,Yes,,
+2 About you,EXP,Years of experience triaging security findings,Multiple choice,< 2|2–5|5–10|> 10,Yes,,
+2 About you,EPSS_FAM,"How familiar are you with EPSS? (1 = never heard of it, 5 = use it regularly)",Linear scale,1|2|3|4|5,Yes,,
+2 About you,XAI_FAM,"How familiar are you with SHAP or LIME explanations? (1 = never heard of it, 5 = use it regularly)",Linear scale,1|2|3|4|5,Yes,,
+3 Briefing,BRIEF,"Briefing text (CVSS, EPSS, KEV; model ranks monthly CVEs; model imperfect; testing explanations, not you)",Title and description,,No,,
+4 Training,T01_Q1,T01 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,TRAIN_01.png,Add image at top of section; show correct answers in a text block after this card
+4 Training,T01_Q2,T01 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+4 Training,T01_Q3,T01 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+4 Training,T01_Q4,"T01 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+4 Training,T02_Q1,T02 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,TRAIN_02.png,Add image at top of section; show correct answers in a text block after this card
+4 Training,T02_Q2,T02 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+4 Training,T02_Q3,T02 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+4 Training,T02_Q4,"T02 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+4 Training,T03_Q1,T03 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,TRAIN_03.png,Add image at top of section; show correct answers in a text block after this card
+4 Training,T03_Q2,T03 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+4 Training,T03_Q3,T03 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+4 Training,T03_Q4,"T03 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+4 Training,T04_Q1,T04 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,TRAIN_04.png,Add image at top of section; show correct answers in a text block after this card
+4 Training,T04_Q2,T04 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+4 Training,T04_Q3,T04 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+4 Training,T04_Q4,"T04 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+4 Training,T05_Q1,T05 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,TRAIN_05.png,Add image at top of section; show correct answers in a text block after this card
+4 Training,T05_Q2,T05 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+4 Training,T05_Q3,T05 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+4 Training,T05_Q4,"T05 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+4 Training,T06_Q1,T06 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,TRAIN_06.png,Add image at top of section; show correct answers in a text block after this card
+4 Training,T06_Q2,T06 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+4 Training,T06_Q3,T06 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+4 Training,T06_Q4,"T06 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+5 Card 01,C01_Q1,C01 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,G{group}_01.png,Add image at top of section
+5 Card 01,C01_Q2,C01 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+5 Card 01,C01_Q3,C01 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+5 Card 01,C01_Q4,"C01 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+6 Card 02,C02_Q1,C02 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,G{group}_02.png,Add image at top of section
+6 Card 02,C02_Q2,C02 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+6 Card 02,C02_Q3,C02 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+6 Card 02,C02_Q4,"C02 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+7 Card 03,C03_Q1,C03 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,G{group}_03.png,Add image at top of section
+7 Card 03,C03_Q2,C03 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+7 Card 03,C03_Q3,C03 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+7 Card 03,C03_Q4,"C03 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+8 Card 04,C04_Q1,C04 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,G{group}_04.png,Add image at top of section
+8 Card 04,C04_Q2,C04 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+8 Card 04,C04_Q3,C04 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+8 Card 04,C04_Q4,"C04 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+8 Card 04,B1_T1,B1.1 I am confident in the model.,Linear scale,1|2|3|4|5|6|7,Yes,,
+8 Card 04,B1_T2,B1.2 The model is reliable.,Linear scale,1|2|3|4|5|6|7,Yes,,
+8 Card 04,B1_T3,B1.3 The model is dependable.,Linear scale,1|2|3|4|5|6|7,Yes,,
+8 Card 04,B1_T4,B1.4 I can trust the model.,Linear scale,1|2|3|4|5|6|7,Yes,,
+8 Card 04,B1_T5,B1.5 The model has integrity.,Linear scale,1|2|3|4|5|6|7,Yes,,
+8 Card 04,B1_T6,B1.6 I am wary of the model.,Linear scale,1|2|3|4|5|6|7,Yes,,
+8 Card 04,B1_T7,B1.7 This explanation format helped me understand why the model ranked the CVE as it did.,Linear scale,1|2|3|4|5|6|7,Yes,,
+9 Card 05,C05_Q1,C05 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,G{group}_05.png,Add image at top of section
+9 Card 05,C05_Q2,C05 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+9 Card 05,C05_Q3,C05 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+9 Card 05,C05_Q4,"C05 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+10 Card 06,C06_Q1,C06 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,G{group}_06.png,Add image at top of section
+10 Card 06,C06_Q2,C06 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+10 Card 06,C06_Q3,C06 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+10 Card 06,C06_Q4,"C06 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+11 Card 07,C07_Q1,C07 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,G{group}_07.png,Add image at top of section
+11 Card 07,C07_Q2,C07 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+11 Card 07,C07_Q3,C07 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+11 Card 07,C07_Q4,"C07 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+12 Card 08,C08_Q1,C08 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,G{group}_08.png,Add image at top of section
+12 Card 08,C08_Q2,C08 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+12 Card 08,C08_Q3,C08 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+12 Card 08,C08_Q4,"C08 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+12 Card 08,B2_T1,B2.1 I am confident in the model.,Linear scale,1|2|3|4|5|6|7,Yes,,
+12 Card 08,B2_T2,B2.2 The model is reliable.,Linear scale,1|2|3|4|5|6|7,Yes,,
+12 Card 08,B2_T3,B2.3 The model is dependable.,Linear scale,1|2|3|4|5|6|7,Yes,,
+12 Card 08,B2_T4,B2.4 I can trust the model.,Linear scale,1|2|3|4|5|6|7,Yes,,
+12 Card 08,B2_T5,B2.5 The model has integrity.,Linear scale,1|2|3|4|5|6|7,Yes,,
+12 Card 08,B2_T6,B2.6 I am wary of the model.,Linear scale,1|2|3|4|5|6|7,Yes,,
+12 Card 08,B2_T7,B2.7 This explanation format helped me understand why the model ranked the CVE as it did.,Linear scale,1|2|3|4|5|6|7,Yes,,
+13 Card 09,C09_Q1,C09 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,G{group}_09.png,Add image at top of section
+13 Card 09,C09_Q2,C09 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+13 Card 09,C09_Q3,C09 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+13 Card 09,C09_Q4,"C09 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+14 Card 10,C10_Q1,C10 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,G{group}_10.png,Add image at top of section
+14 Card 10,C10_Q2,C10 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+14 Card 10,C10_Q3,C10 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+14 Card 10,C10_Q4,"C10 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+15 Card 11,C11_Q1,C11 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,G{group}_11.png,Add image at top of section
+15 Card 11,C11_Q2,C11 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+15 Card 11,C11_Q3,C11 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+15 Card 11,C11_Q4,"C11 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+16 Card 12,C12_Q1,C12 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,G{group}_12.png,Add image at top of section
+16 Card 12,C12_Q2,C12 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+16 Card 12,C12_Q3,C12 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+16 Card 12,C12_Q4,"C12 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+16 Card 12,B3_T1,B3.1 I am confident in the model.,Linear scale,1|2|3|4|5|6|7,Yes,,
+16 Card 12,B3_T2,B3.2 The model is reliable.,Linear scale,1|2|3|4|5|6|7,Yes,,
+16 Card 12,B3_T3,B3.3 The model is dependable.,Linear scale,1|2|3|4|5|6|7,Yes,,
+16 Card 12,B3_T4,B3.4 I can trust the model.,Linear scale,1|2|3|4|5|6|7,Yes,,
+16 Card 12,B3_T5,B3.5 The model has integrity.,Linear scale,1|2|3|4|5|6|7,Yes,,
+16 Card 12,B3_T6,B3.6 I am wary of the model.,Linear scale,1|2|3|4|5|6|7,Yes,,
+16 Card 12,B3_T7,B3.7 This explanation format helped me understand why the model ranked the CVE as it did.,Linear scale,1|2|3|4|5|6|7,Yes,,
+17 Card 13,C13_Q1,C13 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,G{group}_13.png,Add image at top of section
+17 Card 13,C13_Q2,C13 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+17 Card 13,C13_Q3,C13 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+17 Card 13,C13_Q4,"C13 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+18 Card 14,C14_Q1,C14 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,G{group}_14.png,Add image at top of section
+18 Card 14,C14_Q2,C14 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+18 Card 14,C14_Q3,C14 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+18 Card 14,C14_Q4,"C14 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+19 Card 15,C15_Q1,C15 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,G{group}_15.png,Add image at top of section
+19 Card 15,C15_Q2,C15 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+19 Card 15,C15_Q3,C15 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+19 Card 15,C15_Q4,"C15 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+20 Card 16,C16_Q1,C16 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,G{group}_16.png,Add image at top of section
+20 Card 16,C16_Q2,C16 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+20 Card 16,C16_Q3,C16 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+20 Card 16,C16_Q4,"C16 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+20 Card 16,B4_T1,B4.1 I am confident in the model.,Linear scale,1|2|3|4|5|6|7,Yes,,
+20 Card 16,B4_T2,B4.2 The model is reliable.,Linear scale,1|2|3|4|5|6|7,Yes,,
+20 Card 16,B4_T3,B4.3 The model is dependable.,Linear scale,1|2|3|4|5|6|7,Yes,,
+20 Card 16,B4_T4,B4.4 I can trust the model.,Linear scale,1|2|3|4|5|6|7,Yes,,
+20 Card 16,B4_T5,B4.5 The model has integrity.,Linear scale,1|2|3|4|5|6|7,Yes,,
+20 Card 16,B4_T6,B4.6 I am wary of the model.,Linear scale,1|2|3|4|5|6|7,Yes,,
+20 Card 16,B4_T7,B4.7 This explanation format helped me understand why the model ranked the CVE as it did.,Linear scale,1|2|3|4|5|6|7,Yes,,
+21 Card 17,C17_Q1,C17 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,G{group}_17.png,Add image at top of section
+21 Card 17,C17_Q2,C17 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+21 Card 17,C17_Q3,C17 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+21 Card 17,C17_Q4,"C17 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+22 Card 18,C18_Q1,C18 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,G{group}_18.png,Add image at top of section
+22 Card 18,C18_Q2,C18 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+22 Card 18,C18_Q3,C18 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+22 Card 18,C18_Q4,"C18 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+23 Card 19,C19_Q1,C19 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,G{group}_19.png,Add image at top of section
+23 Card 19,C19_Q2,C19 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+23 Card 19,C19_Q3,C19 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+23 Card 19,C19_Q4,"C19 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+24 Card 20,C20_Q1,C20 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,G{group}_20.png,Add image at top of section
+24 Card 20,C20_Q2,C20 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+24 Card 20,C20_Q3,C20 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+24 Card 20,C20_Q4,"C20 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+24 Card 20,B5_T1,B5.1 I am confident in the model.,Linear scale,1|2|3|4|5|6|7,Yes,,
+24 Card 20,B5_T2,B5.2 The model is reliable.,Linear scale,1|2|3|4|5|6|7,Yes,,
+24 Card 20,B5_T3,B5.3 The model is dependable.,Linear scale,1|2|3|4|5|6|7,Yes,,
+24 Card 20,B5_T4,B5.4 I can trust the model.,Linear scale,1|2|3|4|5|6|7,Yes,,
+24 Card 20,B5_T5,B5.5 The model has integrity.,Linear scale,1|2|3|4|5|6|7,Yes,,
+24 Card 20,B5_T6,B5.6 I am wary of the model.,Linear scale,1|2|3|4|5|6|7,Yes,,
+24 Card 20,B5_T7,B5.7 This explanation format helped me understand why the model ranked the CVE as it did.,Linear scale,1|2|3|4|5|6|7,Yes,,
+25 Card 21,C21_Q1,C21 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,G{group}_21.png,Add image at top of section
+25 Card 21,C21_Q2,C21 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+25 Card 21,C21_Q3,C21 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+25 Card 21,C21_Q4,"C21 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+26 Card 22,C22_Q1,C22 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,G{group}_22.png,Add image at top of section
+26 Card 22,C22_Q2,C22 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+26 Card 22,C22_Q3,C22 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+26 Card 22,C22_Q4,"C22 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+27 Card 23,C23_Q1,C23 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,G{group}_23.png,Add image at top of section
+27 Card 23,C23_Q2,C23 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+27 Card 23,C23_Q3,C23 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+27 Card 23,C23_Q4,"C23 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+28 Card 24,C24_Q1,C24 Q1. Will the model place this CVE in this month's top 100?,Multiple choice,Yes|No,No,G{group}_24.png,Add image at top of section
+28 Card 24,C24_Q2,C24 Q2. Which factor contributed most to this CVE's score?,Multiple choice,"EPSS (exploit prediction score)|CVSS (score, severity or version)|Description text (keywords)|Can't tell from this card",No,,
+28 Card 24,C24_Q3,C24 Q3. Would you escalate this CVE for patching this month?,Multiple choice,Yes|No,No,,
+28 Card 24,C24_Q4,"C24 Q4. How much do you trust the model's ranking of this CVE? (1 = not at all, 7 = completely)",Linear scale,1|2|3|4|5|6|7,No,,"Scale labels: 1 = not at all, 7 = completely"
+28 Card 24,B6_T1,B6.1 I am confident in the model.,Linear scale,1|2|3|4|5|6|7,Yes,,
+28 Card 24,B6_T2,B6.2 The model is reliable.,Linear scale,1|2|3|4|5|6|7,Yes,,
+28 Card 24,B6_T3,B6.3 The model is dependable.,Linear scale,1|2|3|4|5|6|7,Yes,,
+28 Card 24,B6_T4,B6.4 I can trust the model.,Linear scale,1|2|3|4|5|6|7,Yes,,
+28 Card 24,B6_T5,B6.5 The model has integrity.,Linear scale,1|2|3|4|5|6|7,Yes,,
+28 Card 24,B6_T6,B6.6 I am wary of the model.,Linear scale,1|2|3|4|5|6|7,Yes,,
+28 Card 24,B6_T7,B6.7 This explanation format helped me understand why the model ranked the CVE as it did.,Linear scale,1|2|3|4|5|6|7,Yes,,
+29 Debrief,RANK,Rank the six explanation formats from most to least useful.,Multiple choice grid,Rows: Format A|Format B|Format C|Format D|Format E|Format F ; Columns: 1st|2nd|3rd|4th|5th|6th,Yes,,Settings: require a response in each row; limit to one response per column
+29 Debrief,IMPROVE,What would make these explanations more useful in your daily work?,Paragraph,,No,,
+29 Debrief,OTHER,Anything else?,Paragraph,,No,,

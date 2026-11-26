@@ -4,6 +4,7 @@
 collected.** Nothing in this repository simulates or invents participant
 responses. Results are reported as "not yet collected" until real sessions
 have taken place.
+**Amendment 1 (2026-11-26, DRAFT):** `reports/d6_amendment_1.md` covers Google Forms delivery, the Q2 options, the trust items, optional card questions and decision time, and lists problems in the stimuli to fix before the first participant.
 **Design registered:** Study D addendum, `reports/analysis_plan_preregistration.md`
 (commit c0a3ee1). This document expands that design. It does not change it.
 
