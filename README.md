@@ -85,7 +85,7 @@ shuffled, because a real team never gets to see the future.
 |---|---|---|
 | **A** Data foundation | Build the three data layers and lock the evaluation protocol | `A1`–`A6` |
 | **B** Exploitation prediction | Can we predict which CVEs get exploited, and beat CVSS? | `B1`–`B6` |
-| **C** Model comparison | Which model family works best, and does it hold up statistically? | `C1`–`C6`, `C1R` |
+| **C** Model comparison | Which model family works best, does it hold up statistically, and how robust are the simulated-layer results? | `C1`–`C7`, `C1R` |
 | **D** Explainability | Do explanations agree, are they stable, and are they actionable? | `D1`–`D6` |
 
 D6 is a planned study with security engineers. The protocol and materials

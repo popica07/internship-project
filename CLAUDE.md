@@ -864,6 +864,36 @@ housekeeping.
   `c5_calibration.py`, `c6_statistics.py`; notebooks C2–C6; MLflow runs
   `C2_*`–`C6_*` (tag protocol=v2).
 
+### C7 — L3 robustness sweeps (2026-12-07, pre-registered dafbf3c)
+
+- **Gap found during the end-of-study audit.** The locked protocol made C7
+  binding ("`misconfig_scale` is swept in C7"), but it was never in the C1–C6
+  plan and was never run. Pre-registered as Study C addendum 3, then run.
+  L3 SIMULATED, exploratory, descriptive.
+- **Method:** relabel the stored findings with the simulator's labeller.
+  This reproduces `priority_score` to 1e-16. Target, model and splits as in
+  C4 L3; thresholds recalibrated to the default class sizes.
+- **C4's conclusion holds in all 23 configurations:** "all" beats the best
+  single-source set by 0.22–0.61 PR-AUC, and no single source reaches 0.9.
+- **Which half matters more is set by the weights.** At real weight 0.40,
+  context-only scores 0.68 and finding-only 0.16; at 0.80 they swap (0.16 /
+  0.69). C4's 0.388 vs 0.388 is a coincidence of the 60/40 and 0.55 choices.
+  **Never report from L3 that one half matters more.**
+- **`misconfig_scale` sets the layer mix:**
+  - L2 share of High/Critical: 45% at 0.25, 83% at the default, 99.7% at
+    1.00;
+  - shortcut AMI: 0.013 → 0.098 → 0.264;
+  - with fixed thresholds, 1.00 flags 42% of findings as High/Critical.
+- **Noise: learning is robust, measurement is not.**
+  - Trained on noisy labels, clean-label PR-AUC is still 0.917 at 40% noise
+    (29% of labels bumped).
+  - Scored against noisy labels, it falls to 0.87 at 5%, 0.64 at 20% and
+    0.52 at 40%.
+  - Implication for deployment: analyst labels are noisy, so evaluate on a
+    small, adjudicated test set.
+- Code `src/models/c7_l3_robustness.py`; notebook `C7_l3_robustness.ipynb`;
+  outputs `outputs/c7_*`; MLflow `C7_l3_robustness_SIMULATED`.
+
 ### Study D — explainability (2026-11-25, pre-registered c0a3ee1)
 
 - **Registered before any explanation was computed.** Run beforehand, on
@@ -1026,6 +1056,9 @@ at ~100× the compute). EPSS-PIT is the feature that matters; LR beats
 EPSS-PIT on global PR-AUC (+0.0060 [0.0013, 0.0121], C1-R, post-hoc) but no
 model beats it month by month after Holm (C6). Train unweighted; Platt if
 probabilities are needed.
+**C7 (2026-12-07, L3 simulated):** "both finding and context are needed" is
+robust to every formula choice; which half matters more is set by the weights,
+not discovered. Noisy labels barely hurt learning, but halve measured PR-AUC.
 **STUDY D IS COMPLETE except D6 data collection** (D1–D5 run 2026-11-25,
 pre-registered c0a3ee1; Deviations Log "Study D").
 - **H6 supported:** SHAP and LIME disagree, median τ 0.350 [0.344, 0.354].
@@ -1100,6 +1133,7 @@ from CISA KEV. See `src/misconfig/normaliser.py` for the severity mapping and
 - [x] C4: feature ablation + imbalance (+ L3 simulated)
 - [x] C5: calibration (Platt recommended)
 - [x] C6: Friedman/Nemenyi/CD diagrams across 17 methods
+- [x] C7: L3 robustness sweeps (misconfig_scale, label noise, real/context weight; SIMULATED)
 - [x] D1: global XAI (SHAP, permutation importance, ALE, L3 correctness check)
 - [x] D2: local XAI (TreeSHAP/linear SHAP, LIME, 9 case studies)
 - [x] D3: counterfactuals (DiCE on L3, EPSS trigger on L1)
