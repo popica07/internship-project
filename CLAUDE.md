@@ -997,8 +997,12 @@ housekeeping.
   - Left behind in the old iCloud folder, still cloud-only:
     - the old `.venv`, which is obsolete;
     - `data/raw/repos` (Prowler, Checkov and ScoutSuite clones), already
-      processed into `l2_misconfig_catalog.csv`. Re-clone them from GitHub
-      before re-running A2.
+      processed into `l2_misconfig_catalog.csv`. **Moved into the project
+      2026-12-07** (fully local, 24,047 files, same commits as A2:
+      checkov d8aec9d, prowler 806be2d, scoutsuite 7909f2f). `pytest.ini`
+      added so pytest collects `tests/` only, not the clones' own suites.
+  - **Venv rebuilt 2026-12-07** from `requirements.txt`: `pip check` clean,
+    `pip freeze` identical to the previous venv, 10/10 tests pass.
 - **D6 materials and amendment 1 (2026-11-26, FINAL, before any participant):**
   - **Delivery:** six Google Forms from the user's blueprint
     (`reports/d6_form_blueprint.csv`). Decision time is not measured. The
