@@ -1,21 +1,6 @@
-"""D3 - counterfactual explanations (descriptive). Design: Study D addendum (c0a3ee1).
-
-L3 (SIMULATED, primary for D3): DiCE "random", 4 CFs for each of 100 held-out
-findings predicted High/Critical, varying only remediation levers; validity
-under the model and under the true (documented) label formula.
-
-L1: minimum point-in-time EPSS at which a CVE ranked outside its month's
-top-100 would reach tau_100 under M-XGB (deterministic 1-D search, 200-point
-grid; percentile from that scoring date's empirical EPSS->percentile map).
-
-Usage:  python -m src.explainability.counterfactuals
-"""
-
 import logging
-
 import numpy as np
 import pandas as pd
-
 from src.explainability import common as c
 from src.models import classical
 
@@ -25,14 +10,9 @@ LEVERS = ["internet_facing", "has_admin_path", "admin_principal_count", "princip
 IAM_LEVERS = ["has_admin_path", "admin_principal_count", "principal_count"]
 N_L3, N_CF, GRID = 100, 4, 200
 
-
-# ---------------------------------------------------------------- L3
-MISSING = -999.0  # DiCE rejects NaN; non-lever numeric NaNs travel as this sentinel and are restored
-
+MISSING = -999.0
 
 class _Wrapped:
-    """DiCE hands over object-typed frames; restore the training dtypes (and NaNs) before predicting."""
-
     def __init__(self, m, dtypes):
         self.m, self.dtypes = m, dtypes
 
@@ -40,21 +20,16 @@ class _Wrapped:
         X = X[list(self.dtypes.index)].copy()
         for col, t in self.dtypes.items():
             if isinstance(t, pd.CategoricalDtype):
-                X[col] = X[col].astype(str).astype(t)  # "nan" is not a category -> NaN again
+                X[col] = X[col].astype(str).astype(t)
             else:
                 X[col] = pd.to_numeric(X[col]).mask(lambda v: v == MISSING)
         return X
-
     def predict_proba(self, X):
         return self.m.predict_proba(self._cast(X))
-
     def predict(self, X):
         return (self.predict_proba(X)[:, 1] >= 0.5).astype(int)
-
-
 def l3_counterfactuals() -> dict:
     import dice_ml
-
     X, df, y = c.l3_frame()
     tr, te = c.l3_split(df)
     m = c.l3_model()
@@ -69,7 +44,6 @@ def l3_counterfactuals() -> dict:
             frame[col] = frame[col].astype(str)
         frame[cont] = frame[cont].fillna(MISSING)
         return frame
-
     if X[LEVERS].isna().any().any():
         raise ValueError("levers must have no missing values")
     train = dice_frame(X.iloc[tr])
@@ -78,7 +52,6 @@ def l3_counterfactuals() -> dict:
     data = dice_ml.Data(dataframe=train, continuous_features=cont, outcome_name="y")
     model = dice_ml.Model(model=_Wrapped(m, X.dtypes), backend="sklearn")
     explainer = dice_ml.Dice(data, model, method="random")
-
     rows, per_finding = [], []
     for i in chosen:
         q = dice_frame(X.iloc[[i]])
@@ -86,7 +59,7 @@ def l3_counterfactuals() -> dict:
             res = explainer.generate_counterfactuals(q, total_CFs=N_CF, desired_class=0, features_to_vary=LEVERS,
                                                      permitted_range=ranges, random_seed=0, verbose=False)
             cfs = res.cf_examples_list[0].final_cfs_df
-        except Exception as e:  # DiCE raises when it finds none; recorded, not dropped
+        except Exception as e:
             logger.info("D3 L3 finding %s: no CF (%s)", df.finding_id.iloc[i], str(e)[:80])
             cfs = None
         n = 0 if cfs is None else len(cfs)
@@ -103,8 +76,6 @@ def l3_counterfactuals() -> dict:
         lever_vals = cfs[LEVERS].apply(pd.to_numeric).to_numpy()
         changed = lever_vals != X.iloc[i][LEVERS].to_numpy(float)
         span = np.array([r[1] - r[0] or 1.0 for r in ranges.values()])
-        # EXPLORATORY (added after the 5-finding check, not pre-registered): would flipping
-        # internet_facing alone have sufficed? Measures superfluous changes made by DiCE "random".
         only_if = dice_frame(X.iloc[[i]])
         only_if["internet_facing"] = 1 - int(X.iloc[i]["internet_facing"])
         if_alone_valid = bool(_Wrapped(m, X.dtypes).predict_proba(only_if)[0, 1] < 0.5)
@@ -143,9 +114,6 @@ def l3_counterfactuals() -> dict:
             (X.iloc[chosen]["internet_facing"] == 1).mean()),
     }
     return {"summary": summary, "cf": cf, "per_finding": pf}
-
-
-# ---------------------------------------------------------------- L1
 def epss_triggers(indices: np.ndarray, only_outside_top100: bool = True) -> tuple[pd.DataFrame, float]:
     d = c.data()
     m = c.model("xgboost", 0)
@@ -172,8 +140,6 @@ def epss_triggers(indices: np.ndarray, only_outside_top100: bool = True) -> tupl
                      "pct_needed": float(Q["epss_pit_pct"].iloc[hit[0]]) if len(hit) else np.nan,
                      "max_score_any_epss": float(pg.max()), "reachable": bool(len(hit))})
     return pd.DataFrame(rows), tau100
-
-
 def l1_epss_triggers() -> dict:
     t, tau100 = epss_triggers(c.explanation_sets()["E-rand"])
     t["uplift_ratio"] = t.epss_needed / t.epss_now
@@ -185,10 +151,8 @@ def l1_epss_triggers() -> dict:
                "pct_needed_median": float(r.pct_needed.median()), "uplift_ratio_median": float(r.uplift_ratio.median())}
     return {"summary": summary, "table": t}
 
-
 def run() -> dict:
     from src.tracking import log_experiment
-
     l3 = l3_counterfactuals()
     l1 = l1_epss_triggers()
     pd.DataFrame([{"part": "L3 (SIMULATED) DiCE", **l3["summary"]}]).to_csv(OUT / "d3_l3_summary.csv", index=False)
@@ -200,8 +164,6 @@ def run() -> dict:
                             **{f"l1_{k}": float(v) for k, v in l1["summary"].items() if pd.notna(v)}},
                    artifacts=sorted(OUT.glob("d3_*")), tags={"study": "D", "l3_part": "SIMULATED"})
     return {"l3": l3["summary"], "l1": l1["summary"]}
-
-
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     out = run()

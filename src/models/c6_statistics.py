@@ -1,40 +1,21 @@
-"""C6 - statistical comparison across every Study C final model.
-
-Design fixed in Study C addendum 2 (commit 59bd4b1), before any C6 run:
-- methods: C1-R (6), C2 (6), C3 (3) + B2 baselines CVSS v3 and
-  point-in-time EPSS (17);
-- (1) global test metrics, 10 seeds, mean ± std;
-- (2) monthly MAP (primary), P@10, NDCG@10, NDCG@100, MRR over the 46 monthly
-  batches; Friedman + Nemenyi; critical-difference diagrams (alpha 0.05);
-- (3) Wilcoxon of every method vs the best mean-rank method and vs
-  point-in-time EPSS, Holm-adjusted per metric.
-
-Usage:  python -m src.models.c6_statistics   (after C1-R, C2, C3)
-"""
-
 import logging
 from pathlib import Path
-
 import matplotlib
 import numpy as np
 import pandas as pd
-
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import scikit_posthocs as sp  # noqa: E402
-
-from src.evaluation.metrics import evaluate  # noqa: E402
-from src.evaluation.statistical import friedman_nemenyi, wilcoxon_pair  # noqa: E402
-from src.models import b2_kev, c2_ltr, classical, study_c_data  # noqa: E402
-from src.models.baselines import SEEDS  # noqa: E402
-
+import matplotlib.pyplot as plt
+import scikit_posthocs as sp
+from src.evaluation.metrics import evaluate
+from src.evaluation.statistical import friedman_nemenyi, wilcoxon_pair
+from src.models import b2_kev, c2_ltr, classical, study_c_data
+from src.models.baselines import SEEDS
 logger = logging.getLogger(__name__)
 OUTPUT_DIR = Path("outputs")
 CACHE_DIR = Path("data/processed/cache")
-MONTHLY = c2_ltr.MONTHLY_METRICS  # P@10, NDCG@10, MAP, MRR, NDCG@100
+MONTHLY = c2_ltr.MONTHLY_METRICS
 PRIMARY = "map"
 GLOBAL = ["pr_auc", "precision_at_10", "precision_at_100", "ndcg_at_100", "mrr", "roc_auc"]
-
 
 def collect() -> tuple[dict, np.ndarray, np.ndarray]:
     data = study_c_data.load("full")
@@ -56,8 +37,6 @@ def collect() -> tuple[dict, np.ndarray, np.ndarray]:
         if not (frame["cve_id"].to_numpy() == data["cve_eval"]).all():
             raise ValueError("cached predictions misaligned with the Study C test set")
     return methods, y, data["group_eval"]
-
-
 def holm(p: pd.Series) -> pd.Series:
     order = p.sort_values().index
     m = len(p)
@@ -66,21 +45,15 @@ def holm(p: pd.Series) -> pd.Series:
         running = max(running, min(1.0, (m - i) * p[k]))
         adj[k] = running
     return pd.Series(adj).reindex(p.index)
-
-
 def cd_figure(ranks: pd.Series, nemenyi: pd.DataFrame, metric: str, n_blocks: int, path: Path):
     fig, ax = plt.subplots(figsize=(10, 0.32 * len(ranks) + 1.5))
-    # copy: scikit-posthocs 0.16 overwrites the p-value matrix in place with 0/1 flags
     sp.critical_difference_diagram(ranks, nemenyi.copy(), ax=ax, alpha=0.05)
     ax.set_title(f"Critical-difference diagram — monthly {metric} ({n_blocks} months, Nemenyi α = 0.05)")
     fig.tight_layout()
     fig.savefig(path, dpi=150)
     plt.close(fig)
-
-
 def run() -> dict:
     from src.tracking import log_experiment
-
     methods, y, months = collect()
     rows = [{"method": name, "seed": seed, **evaluate(y, s, is_probability=False)}
             for name, seeds in methods.items() for seed, s in zip(SEEDS, seeds)]
@@ -90,7 +63,6 @@ def run() -> dict:
     summary = g.mean().round(4).astype(str) + " ± " + g.std(ddof=0).round(4).astype(str)
     summary = summary.loc[g.mean()["pr_auc"].sort_values(ascending=False).index]
     summary.to_csv(OUTPUT_DIR / "c6_global_summary.csv")
-
     month_values = np.unique(months)
     month_idx = {m: np.flatnonzero(months == m) for m in month_values if y[months == m].sum()}
     monthly_rows = []
@@ -101,7 +73,6 @@ def run() -> dict:
         logger.info("C6 monthly %s done", name)
     monthly = pd.DataFrame(monthly_rows)
     monthly.to_csv(OUTPUT_DIR / "c6_monthly_metrics.csv", index=False)
-
     friedman, wilcoxon_rows = {}, []
     for metric in MONTHLY:
         wide = monthly.pivot(index="month", columns="method", values=metric)
@@ -128,7 +99,6 @@ def run() -> dict:
     friedman.to_csv(OUTPUT_DIR / "c6_friedman.csv")
     wilcoxon = pd.DataFrame(wilcoxon_rows)
     wilcoxon.to_csv(OUTPUT_DIR / "c6_wilcoxon_holm.csv", index=False)
-
     ranks = monthly.pivot(index="month", columns="method", values=PRIMARY).rank(axis=1, ascending=False).mean()
     log_experiment("C6", run_name="C6_statistical_comparison",
                    params={"n_methods": len(methods), "n_months": len(month_idx), "primary_monthly_metric": PRIMARY},
@@ -137,8 +107,6 @@ def run() -> dict:
                             **{f"pr_auc_{k}".replace(":", "_"): float(v) for k, v in g.mean()["pr_auc"].items()}},
                    artifacts=sorted(OUTPUT_DIR.glob("c6_*")), tags={"protocol": "v2"})
     return {"summary": summary, "friedman": friedman, "wilcoxon": wilcoxon}
-
-
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     pd.set_option("display.width", 250)

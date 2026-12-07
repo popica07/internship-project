@@ -1,26 +1,14 @@
-"""Join NVD + EPSS + CISA KEV on CVE ID into data/processed/l1_vulnerabilities.csv.
-
-Usage:
-    python -m src.ingestion.join
-"""
-
 import logging
 from pathlib import Path
-
 import pandas as pd
 from tqdm import tqdm
-
 from src.ingestion.epss import fetch_epss_scores
 from src.ingestion.kev import fetch_kev
 from src.ingestion.nvd import fetch_all_cves
 from src.tracking import log_experiment
-
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
-
 OUTPUT_PATH = Path("data/processed/l1_vulnerabilities.csv")
-
-
 def build_l1_dataset() -> pd.DataFrame:
     stages = tqdm(total=5, desc="A1 pipeline", unit="stage")
 
@@ -42,18 +30,11 @@ def build_l1_dataset() -> pd.DataFrame:
     df["in_kev"] = df["kev_date_added"].notna().astype(int)
     df["published_date"] = pd.to_datetime(df["published_date"], format="ISO8601", utc=True, errors="coerce")
     df = df.sort_values("published_date", kind="stable").reset_index(drop=True)
-
     stages.update(1)
-
     stages.set_description("Writing CSV")
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
 
-    # Write one uniform timestamp format. Pandas drops trailing zeros in
-    # fractional seconds, which leaves a CSV with mixed representations; on
-    # re-read pandas 2.x infers a single format and silently coerces every
-    # other variant to NaT (this quietly destroyed 91% of the dates once).
-    # Second precision is ample for a publication timestamp. Datetimes are
-    # kept in the returned frame; only the file gets the string form.
+
     output = df.copy()
     for column in ("published_date", "last_modified_date"):
         parsed = pd.to_datetime(output[column], format="ISO8601", utc=True, errors="coerce")
@@ -61,10 +42,8 @@ def build_l1_dataset() -> pd.DataFrame:
     output.to_csv(OUTPUT_PATH, index=False)
     stages.update(1)
     stages.close()
-
     _log_run(df)
     return df
-
 
 def _file_sha256(path: Path) -> str:
     import hashlib
@@ -74,8 +53,6 @@ def _file_sha256(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1 << 20), b""):
             digest.update(chunk)
     return digest.hexdigest()
-
-
 def _log_run(df: pd.DataFrame) -> None:
     kev = int(df["in_kev"].sum())
     log_experiment(
@@ -95,8 +72,6 @@ def _log_run(df: pd.DataFrame) -> None:
             "cvss_coverage": df["cvss_score"].notna().mean(),
         },
     )
-
-
 def log_stats(df: pd.DataFrame) -> None:
     total = len(df)
     kev_count = int(df["in_kev"].sum())
@@ -105,7 +80,6 @@ def log_stats(df: pd.DataFrame) -> None:
     date_min = df["published_date"].min()
     date_max = df["published_date"].max()
     epss_coverage = df["epss_score"].notna().mean() * 100
-
     tqdm.write("")
     tqdm.write("=" * 60)
     tqdm.write("A1 ingestion complete: data/processed/l1_vulnerabilities.csv")
@@ -120,12 +94,9 @@ def log_stats(df: pd.DataFrame) -> None:
         "(see src/ingestion/epss.py docstring)."
     )
     tqdm.write("=" * 60)
-
-
 def main() -> None:
     df = build_l1_dataset()
     log_stats(df)
-
 
 if __name__ == "__main__":
     main()

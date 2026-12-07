@@ -1,38 +1,20 @@
-"""D2 - local explainability (descriptive). Design: Study D addendum (c0a3ee1).
-
-SHAP (log-odds) and LIME (P(KEV)) for both models on E-rand ∪ E-top ∪ E-kev,
-cached for D5; LIME local R^2; nine case studies chosen by a fixed rule:
-from E-top under M-XGB the three highest-ranked KEV hits and the three
-highest-ranked non-KEV findings, from E-kev the three KEV positives ranked
-lowest within their month.
-
-Usage:  python -m src.explainability.shap_local
-"""
-
 import logging
 import time
-
 import matplotlib
 import numpy as np
 import pandas as pd
-
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-
-from src.explainability import common as c, lime_local  # noqa: E402
-from src.models.baselines import SEEDS  # noqa: E402
-
+import matplotlib.pyplot as plt
+from src.explainability import common as c, lime_local
+from src.models.baselines import SEEDS
 logger = logging.getLogger(__name__)
 OUT = c.OUTPUT_DIR
 ATTR_PATH = c.CACHE_DIR / "d2_attributions.pkl"
 FAMILIES = ["xgboost", "logreg"]
 
-
 def union_index() -> np.ndarray:
     s = c.explanation_sets()
     return np.unique(np.concatenate([s["E-rand"], s["E-top"], s["E-kev"]]))
-
-
 def attributions() -> dict:
     if ATTR_PATH.exists():
         return pd.read_pickle(ATTR_PATH)
@@ -48,10 +30,7 @@ def attributions() -> dict:
         logger.info("D2 LIME %s on %d rows: %.0f s", f, len(idx), time.time() - t)
         pd.to_pickle(out, ATTR_PATH)
     return out
-
-
 def month_ranks() -> pd.DataFrame:
-    """Seed-mean C1-R XGBoost score and its rank within the scoring month (all test rows)."""
     d = c.data()
     pred = pd.read_pickle(c.CACHE_DIR / "c1r_test_predictions.pkl")
     s = np.mean([pred[f"xgboost_tuned__s{k}"] for k in SEEDS], axis=0)
@@ -59,8 +38,6 @@ def month_ranks() -> pd.DataFrame:
     f["rank_in_month"] = f.groupby("month")["score"].rank(ascending=False, method="first").astype(int)
     f["month_size"] = f.groupby("month")["score"].transform("size")
     return f
-
-
 def case_studies() -> pd.DataFrame:
     sets, r = c.explanation_sets(), month_ranks()
     top = r.iloc[sets["E-top"]].sort_values("score", ascending=False)
@@ -69,7 +46,6 @@ def case_studies() -> pd.DataFrame:
                        top[top.y == 0].head(3).assign(case="top-ranked, not in KEV"),
                        kev.head(3).assign(case="KEV, ranked lowest in its month")])
     return picks
-
 
 def _bar(ax, values: np.ndarray, title: str, k: int = 8):
     names = c.feature_names()
@@ -81,8 +57,6 @@ def _bar(ax, values: np.ndarray, title: str, k: int = 8):
     ax.set_title(title, fontsize=8)
     ax.tick_params(axis="x", labelsize=7)
     ax.xaxis.set_major_locator(plt.MaxNLocator(5))
-
-
 def case_figure(cases: pd.DataFrame, attr: dict, path):
     pos = {i: k for k, i in enumerate(attr["index"])}
     fig, axes = plt.subplots(len(cases), 2, figsize=(13, 2.3 * len(cases)))
@@ -95,11 +69,8 @@ def case_figure(cases: pd.DataFrame, attr: dict, path):
     fig.tight_layout()
     fig.savefig(path, dpi=130, bbox_inches="tight")
     plt.close(fig)
-
-
 def run() -> dict:
     from src.tracking import log_experiment
-
     attr = attributions()
     sets = c.explanation_sets()
     pos = {i: k for k, i in enumerate(attr["index"])}
@@ -111,7 +82,6 @@ def run() -> dict:
                        "lime_r2_q25": float(np.quantile(v, 0.25)), "lime_r2_q75": float(np.quantile(v, 0.75))})
     r2 = pd.DataFrame(r2)
     r2.to_csv(OUT / "d2_lime_r2.csv", index=False)
-
     cases = case_studies()
     names = c.feature_names()
     rows = []
@@ -128,7 +98,6 @@ def run() -> dict:
     table = pd.DataFrame(rows)
     table.to_csv(OUT / "d2_case_studies.csv", index=False)
     case_figure(cases, attr, OUT / "d2_case_studies.png")
-
     log_experiment("D2", run_name="D2_local_xai",
                    params={"lime": "continuous, sample_around_instance, 5000 samples, all features",
                            "n_explained": len(attr["index"])},
@@ -136,7 +105,6 @@ def run() -> dict:
                             for r in r2.itertuples()},
                    artifacts=sorted(OUT.glob("d2_*")), tags={"study": "D"})
     return {"r2": r2, "cases": table}
-
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")

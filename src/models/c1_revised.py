@@ -1,46 +1,21 @@
-"""C1-R - selection protocol v2 + selection-reliability diagnostic.
-
-Registered 2026-11-24 after C1 (commit e21fe21), before any run here.
-- v2 fold: train on CVEs published < 2021-05-01 (features as of 2021-05-01),
-  validate on 2021-05-01..2022-12-31 (first-snapshot scoring, already-known
-  excluded), labels KEV as of T = 2023-01-01 for both: 652 / 145 positives;
-- same 20 configs per family as C1 (+ default), one fit each, select on
-  validation PR-AUC;
-- diagnostic: all 126 configs fitted once (seed 0) on the full training set
-  and scored on test, ONLY to measure whether validation rank predicts test
-  rank (Spearman, per family and pooled) for the C1 fold and the v2 fold.
-  Never used for selection;
-- final: v2-selected config per family, 10 seeds, H2/H1b re-tested exactly
-  as registered (classical.run with tag "c1r").
-
-Usage:  python -m src.models.c1_revised --stage tune|diagnostic|final|analyse
-"""
-
 import argparse
 import json
 import logging
 from pathlib import Path
-
 import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr
 from sklearn.metrics import average_precision_score
-
 from src.evaluation.labels import kev_label_asof
 from src.features import FeatureBuilder, load_l1, temporal_task
 from src.models import classical
-
 logger = logging.getLogger(__name__)
 OUTPUT_DIR = Path("outputs")
 FOLD_SPLIT, FOLD_END, LABEL_ASOF = "2021-05-01", "2023-01-01", "2023-01-01"
-
-
 def configs_from_c1() -> pd.DataFrame:
-    """The exact C1 search (same draws), so only the fold differs."""
-    # keep_default_na=False: the default config is stored as the string "null", not NaN.
+
     t = pd.read_csv(OUTPUT_DIR / "c1_tuning.csv", dtype={"config": str}, keep_default_na=False)
     return t[["family", "config_id", "config"]]
-
 
 def tune_v2() -> pd.DataFrame:
     task = temporal_task(load_l1(), FOLD_SPLIT, test_end=FOLD_END)
@@ -59,8 +34,6 @@ def tune_v2() -> pd.DataFrame:
     out = pd.DataFrame(rows)
     out.to_csv(OUTPUT_DIR / "c1r_tuning.csv", index=False)
     return out
-
-
 def diagnostic() -> pd.DataFrame:
     task = classical.build(classical.SPLIT_DATE)
     y = task["y_test"].to_numpy()
@@ -73,8 +46,6 @@ def diagnostic() -> pd.DataFrame:
     out = pd.DataFrame(rows)
     out.to_csv(OUTPUT_DIR / "c1r_diagnostic_test.csv", index=False)
     return out
-
-
 def analyse() -> pd.DataFrame:
     v1 = pd.read_csv(OUTPUT_DIR / "c1_tuning.csv").rename(columns={"val_pr_auc": "val_c1_fold"})
     v2 = pd.read_csv(OUTPUT_DIR / "c1r_tuning.csv").rename(columns={"val_pr_auc": "val_v2_fold"})
@@ -91,7 +62,6 @@ def analyse() -> pd.DataFrame:
             rho = spearmanr(part[fold], part["test_pr_auc_seed0"])
             row[f"spearman_{fold}"] = rho.statistic
             row[f"p_{fold}"] = rho.pvalue
-            # test PR-AUC of the config this fold would select (searched configs only)
             searched = part[part.config_id != "default"]
             pick = searched.loc[searched.groupby("family")[fold].idxmax()] if family != "pooled" else None
             if pick is not None:
@@ -104,8 +74,6 @@ def analyse() -> pd.DataFrame:
     out = pd.DataFrame(rows)
     out.to_csv(OUTPUT_DIR / "c1r_selection_reliability.csv", index=False)
     return out
-
-
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     parser = argparse.ArgumentParser()

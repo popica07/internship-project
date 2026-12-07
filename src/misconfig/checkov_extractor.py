@@ -35,7 +35,6 @@ def _resolve(node: ast.AST, local_vars: dict[str, ast.AST], depth: int = 0):
     if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
         return [_resolve(e, local_vars, depth + 1) for e in node.elts]
     if isinstance(node, ast.Attribute):
-        # e.g. CheckCategories.NETWORKING -> "NETWORKING"
         return node.attr
     if isinstance(node, ast.Name):
         if node.id in local_vars:
@@ -65,7 +64,6 @@ def _extract_from_python(path: Path) -> dict | None:
                         local_vars[target.id] = stmt.value
             elif isinstance(stmt, ast.Call):
                 func = stmt.func
-                # super().__init__(...) or Base.__init__(self, ...)
                 if isinstance(func, ast.Attribute) and func.attr == "__init__":
                     for kw in stmt.keywords:
                         if kw.arg:
@@ -82,7 +80,7 @@ def _extract_from_python(path: Path) -> dict | None:
 
         check_id = field("id")
         if not isinstance(check_id, str) or not check_id.startswith("CKV"):
-            continue  # base class / registry / helper, not an actual check
+            continue
 
         resources = field("supported_resources") or field("supported_entities") or []
         if isinstance(resources, str):
@@ -128,7 +126,6 @@ def _extract_from_graph_check(path: Path) -> dict | None:
 
 
 def _service_from_resources(resources: list[str]) -> str:
-    """Heuristic: aws_s3_bucket -> s3, google_compute_instance -> compute."""
     if not resources:
         return ""
     name = resources[0]
@@ -140,7 +137,6 @@ def _service_from_resources(resources: list[str]) -> str:
 
 
 def _path_context(path: Path, checkov_pkg: Path) -> tuple[str, str, str]:
-    """Return (framework, entity_type, provider) inferred from the file path."""
     parts = path.relative_to(checkov_pkg).parts
     framework = parts[0] if parts else ""
     try:
@@ -186,7 +182,6 @@ def extract(repo_path: Path) -> list[dict]:
                 "title": parsed["title"],
                 "description": None,
                 "rationale_risk": None,
-                # Checkov OSS ships no severities - see module docstring.
                 "severity_raw": None,
                 "categories": parsed["categories"],
                 "resource_type": "|".join(parsed["resources"]),

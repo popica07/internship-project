@@ -1,29 +1,12 @@
-"""EXPLORATORY (added 2026-11-25 after the D2 case studies; NOT pre-registered).
-
-D2 showed `cvss_version` with ~+2.7 log-odds in every case study. Test CVEs are
-90% CVSS v3.1 while the pre-registered SHAP background (training rows) is 34%
-v2.0, so the attribution may mostly encode "this is a recent CVE" relative to
-the background rather than anything that separates test CVEs from each other.
-This re-runs SHAP on E-rand with a test-era background (1,000 random test rows,
-no labels used) and compares. The pre-registered D1/D2/D5 results stand; this
-is reported beside them.
-
-Usage:  python -m src.explainability.background_sensitivity   (after D2)
-"""
-
 import logging
-
 import numpy as np
 import pandas as pd
 from scipy.stats import kendalltau
-
 from src.explainability import common as c
 from src.explainability.shap_local import attributions
 from src.explainability.stability import median_ci, tau_rows
-
 logger = logging.getLogger(__name__)
 OUT = c.OUTPUT_DIR
-
 
 def run() -> dict:
     from src.tracking import log_experiment
@@ -67,8 +50,6 @@ def run() -> dict:
                    metrics={f"{f}_{k2}": float(v) for f, s in summary.items() for k2, v in s.items()},
                    artifacts=sorted(OUT.glob("dx_*")), tags={"study": "D", "exploratory": "true"})
     return {"summary": summ, "table": table}
-
-
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     pd.set_option("display.width", 250)

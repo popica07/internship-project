@@ -1,62 +1,26 @@
-"""D6 - materials for the human evaluation study.
-
-Protocol: reports/d6_human_study_protocol.md, as changed by amendment 1
-(reports/d6_amendment_1.md).
-
-Generates, from PUBLIC L1 CVEs only:
-- outputs/d6_stimuli.csv          24 stimulus CVEs (3 strata x 8, seed 0), with card
-                                  position (C01..C24) and the answer key
-- outputs/d6_latin_square.csv     6x6 Williams square: participant group x block -> format
-- outputs/d6_training_key.csv     6 training CVEs (T01..T06 = F0..F5) and their answers
-- outputs/d6_cards/G{g}_{pos}.png the card image for group g at position pos (144 images)
-- outputs/d6_cards/TRAIN_0k.png   training cards (6 images)
-- outputs/d6_stimulus_cards.html  every card, for review (not shown to participants)
-- outputs/d6_training_answers.md  text for the answer section after each training card
-
-Amendment 1, part B, as applied here:
-- B1: cards never show the model's score or rank; F0 shows no explanation.
-- B2: SHAP (F1, F5, and the group keys for F0/F3) uses a test-era background;
-  EBM term contributions (F4) are centred on the same background.
-- B3: the order within each block is shuffled once (seed 0).
-- The Q1 key is the seed-0 model's own top-100 decision. That is the model
-  every card explains.
-
-No participant data is produced or simulated here.
-
-Usage:  python -m src.explainability.human_study   (after D2, D3, D4)
-"""
-
 import base64
 import html
 import io
 import logging
 import textwrap
-
 import matplotlib
 import numpy as np
 import pandas as pd
-
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
+import matplotlib.pyplot as plt
 
-from src.explainability import common as c  # noqa: E402
-from src.explainability.shap_local import attributions, month_ranks  # noqa: E402
-
+from src.explainability import common as c
+from src.explainability.shap_local import attributions, month_ranks
 logger = logging.getLogger(__name__)
 OUT = c.OUTPUT_DIR
 CARD_DIR = OUT / "d6_cards"
-# Participant-facing names (amendment 1, A5; F0 renamed under B1). They must match the form's ranking grid.
 FORMATS = {"F0": "No explanation", "F1": "SHAP chart", "F2": "LIME chart",
            "F3": "What-if (counterfactual)", "F4": "EBM chart", "F5": "Plain-language summary"}
 STRATA = {"top-10": (1, 10), "rank 11-500": (11, 500), "below 500": (501, 10 ** 9)}
 PER_STRATUM, N_BLOCKS, CARDS_PER_BLOCK = 8, 6, 4
 EPSS_GRID = 400
-UP, DOWN = "#d9622b", "#2f6fbd"           # raises / lowers the score
-
-
-# ---------------------------------------------------------------- design
+UP, DOWN = "#d9622b", "#2f6fbd"
 def latin_square(n: int = 6) -> pd.DataFrame:
-    """Williams-style balanced square for even n: rows = participant groups, cols = blocks."""
     first = [0]
     for k in range(1, n):
         first.append((first[-1] + (k if k % 2 else n - k)) % n)
@@ -65,9 +29,8 @@ def latin_square(n: int = 6) -> pd.DataFrame:
     return pd.DataFrame([[keys[v] for v in row] for row in rows],
                         index=[f"group_{g + 1}" for g in range(n)], columns=[f"block_{b + 1}" for b in range(n)])
 
-
 def stimuli() -> pd.DataFrame:
-    """The registered draw (seed 0, unchanged), then a seed-0 shuffle inside each block (amendment B3)."""
+
     attr = attributions()
     r = month_ranks().iloc[attr["index"]].copy()
     r["pos"] = np.arange(len(r))
@@ -81,15 +44,12 @@ def stimuli() -> pd.DataFrame:
     order = np.concatenate([rng.permutation(np.flatnonzero(s.stratum.to_numpy() == k)) for k in STRATA])
     s = s.iloc[order].copy()
     s["block"] = [f"block_{i % N_BLOCKS + 1}" for i in range(len(s))]
-    s = s.sort_values(["block", "rank_in_month"])                     # the registered order ...
-    shuffle = np.random.default_rng([0, 6])                            # ... shuffled once within each block
+    s = s.sort_values(["block", "rank_in_month"])
+    shuffle = np.random.default_rng([0, 6])
     s = pd.concat([g.iloc[shuffle.permutation(len(g))] for _, g in s.groupby("block", sort=True)])
     s["position"] = np.arange(1, len(s) + 1)
     return s
-
-
 def training_cves(exclude: set, rank0: np.ndarray) -> pd.DataFrame:
-    """Six training CVEs outside the study pool. T01 is ranked in the top 3 (key Yes), T02 below 5,000 (key No)."""
     attr = attributions()
     r = month_ranks().iloc[attr["index"]].copy()
     r["pos"] = np.arange(len(r))
@@ -105,11 +65,7 @@ def training_cves(exclude: set, rank0: np.ndarray) -> pd.DataFrame:
     t["training_id"] = [f"T0{k + 1}" for k in range(6)]
     t["format"] = list(FORMATS)
     return t
-
-
-# ---------------------------------------------------------------- explanations
 def nice(name: str) -> str:
-    """Feature name as participants see it."""
     fixed = {"cvss_score": "CVSS score", "cvss_severity": "CVSS severity", "cvss_version": "CVSS version",
              "epss_pit": "EPSS score", "epss_pit_pct": "EPSS percentile"}
     if name in fixed:
@@ -118,17 +74,11 @@ def nice(name: str) -> str:
         terms = [t for t in c.text_terms().loc[name, "terms"].split(", ") if not t.endswith("(-)")][:3]
         return "Description keywords: " + (", ".join(terms) if terms else "(mixed)")
     return name
-
-
 def test_background() -> pd.DataFrame:
-    """1,000 random test rows, no labels used. The same background as the exploratory DX analysis."""
     d = c.data()
     rng = np.random.default_rng([0, 2])
     return d["X_eval"].iloc[np.sort(rng.choice(len(d["y_eval"]), c.N_BACKGROUND, replace=False))]
-
-
 def seed0_scores() -> tuple[np.ndarray, np.ndarray, pd.Series]:
-    """Seed-0 XGBoost: the model every card explains. Its score, rank in month, and 100th score per month."""
     from src.models import classical
     d = c.data()
     p = classical.predict(c.model("xgboost", 0), d["X_eval"])
@@ -136,10 +86,7 @@ def seed0_scores() -> tuple[np.ndarray, np.ndarray, pd.Series]:
     rank = pd.Series(p).groupby(month).rank(ascending=False, method="first").to_numpy()
     tau = pd.Series(p).groupby(month).apply(lambda v: np.sort(v.to_numpy())[::-1][min(99, len(v) - 1)])
     return p, rank, tau
-
-
 def epss_threshold(i: int, tau_month: float) -> dict:
-    """Smallest EPSS (others fixed) at which the seed-0 model puts CVE i in its month's top 100."""
     from src.models import classical
     d = c.data()
     X = d["X_eval"]
@@ -153,30 +100,20 @@ def epss_threshold(i: int, tau_month: float) -> dict:
     Q["epss_pit"] = grid
     Q["epss_pit_pct"] = np.interp(grid, pairs.epss_pit.to_numpy(), pairs.epss_pit_pct.to_numpy())
     hit = classical.predict(c.model("xgboost", 0), Q) >= tau_month
-    # The statement "in the top 100 if EPSS >= y" holds only if every EPSS above y also hits.
     monotone_from = next((k for k in range(len(grid)) if hit[k:].all()), None) if hit.any() else None
     return {"epss_now": e0, "epss_needed": float(grid[monotone_from]) if monotone_from is not None else np.nan,
             "any_epss": bool(hit.all()), "no_epss": bool(not hit.any()),
             "monotone": monotone_from is not None and hit[:monotone_from].sum() == 0}
-
-
-# ---------------------------------------------------------------- card rendering
 def _fmt_epss(x) -> str:
     return "—" if pd.isna(x) else f"{x:.4f}"
 
-
 def _ordinal(n: int) -> str:
     return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
-
-
 def _header(row, x) -> list[str]:
     pct = "" if pd.isna(x.epss_pit_pct) else f" ({_ordinal(round(x.epss_pit_pct * 100))} percentile)"
     return [f"{row.cve_id}   ·   scoring month {row.month}",
             f"CVSS {x.cvss_score:.1f} (version {x.cvss_version:.1f})   ·   EPSS {_fmt_epss(x.epss_pit)}{pct}"]
-
-
 def render(fmt: str, header: list[str], body: dict, path) -> None:
-    """One card as a PNG: format name, CVE facts, then the explanation (chart or text)."""
     chart = body.get("values") is not None
     fig = plt.figure(figsize=(8.6, 5.4 if chart else 3.0), dpi=150)
     fig.patch.set_facecolor("white")
@@ -205,8 +142,6 @@ def render(fmt: str, header: list[str], body: dict, path) -> None:
                  linespacing=1.45)
     fig.savefig(path, dpi=150, facecolor="white")
     plt.close(fig)
-
-
 def card_body(fmt: str, k: int, i: int, phi_test, lime, ebm_c, ebm_names, thr: dict, names) -> dict:
     if fmt == "F0":
         return {"text": "No explanation is shown for this CVE."}
@@ -236,16 +171,10 @@ def card_body(fmt: str, k: int, i: int, phi_test, lime, ebm_c, ebm_names, thr: d
         return {"text": f"The main reason for the model's assessment of this CVE is {parts[0]}. "
                         f"Next come {parts[1]}, then {parts[2]}."}
     raise KeyError(fmt)
-
-
-# ---------------------------------------------------------------- build
 def _group(name: str) -> str:
     return c.group_of(name)
-
-
 def build() -> dict:
     from src.models.d4_interpretable import load_model
-
     attr = attributions()
     names = c.feature_names()
     d = c.data()
@@ -254,7 +183,6 @@ def build() -> dict:
     p0, rank0, tau = seed0_scores()
     train = training_cves(set(s.cve_id), rank0)
     both = pd.concat([s.assign(kind="study"), train.assign(kind="training")])
-
     bg = test_background()
     xgb = c.model("xgboost", 0)
     phi_test = c.xgb_shap(xgb, X.iloc[both.index.to_numpy()], bg)
@@ -264,7 +192,6 @@ def build() -> dict:
     ebm_c = ebm.eval_terms(X.iloc[both.index.to_numpy()]) - ebm_bg_mean
     ebm_pred = pd.read_pickle(c.CACHE_DIR / "d4_test_predictions.pkl")["ebm__s0"].to_numpy()
     ebm_rank = pd.Series(ebm_pred).groupby(d["group_eval"]).rank(ascending=False, method="first").to_numpy()
-
     CARD_DIR.mkdir(exist_ok=True)
     square = latin_square()
     rows, review = [], []
@@ -302,7 +229,6 @@ def build() -> dict:
                 render(f, header, body, path)
             label = row.training_id if row.kind == "training" else f"C{int(row.position):02d}"
             review.append((row.kind, label, f, files[0]))
-
     key = pd.DataFrame(rows)
     study = key[key.kind == "study"].drop(columns=["kind", "training_id", "training_format"])
     study["position"] = study.position.astype(int)
@@ -313,16 +239,12 @@ def build() -> dict:
     _training_answers(trainkey)
     _review_page(review)
     return {"stimuli": study, "training": trainkey, "square": square, "n_images": len(list(CARD_DIR.glob("*.png")))}
-
-
 def _q2_option(fmt: str, r) -> str:
     col = {"F0": "T2_top_factor_F1_F5", "F3": "T2_top_factor_F1_F5", "F1": "T2_top_factor_F1_F5",
            "F5": "T2_top_factor_F1_F5", "F2": "T2_top_factor_F2", "F4": "T2_top_factor_F4"}[fmt]
     g = _group(r[col])
     return {"EPSS": "EPSS (exploit prediction score)", "CVSS": "CVSS (score, severity or version)",
             "text": "Description text (keywords)"}[g]
-
-
 def _training_answers(t: pd.DataFrame) -> None:
     lines = ["# D6 training cards: answer text for the section after each card", "",
              "Paste each block into a text item in the section that follows the training card.", ""]
@@ -337,8 +259,6 @@ def _training_answers(t: pd.DataFrame) -> None:
                                                      "nothing to read it from." if f == "F0" else ""),
                   "- **Q3 and Q4** have no right answer. They ask for your own judgement.", ""]
     (OUT / "d6_training_answers.md").write_text("\n".join(lines), encoding="utf-8")
-
-
 def _review_page(review) -> None:
     def img(path):
         return base64.b64encode(path.read_bytes()).decode()
@@ -352,8 +272,6 @@ def _review_page(review) -> None:
             "training cards. Participants see only the PNGs in <code>outputs/d6_cards/</code>, one format per CVE. "
             "Captions are for review only.</p>" + "".join(parts))
     (OUT / "d6_stimulus_cards.html").write_text(page, encoding="utf-8")
-
-
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     out = build()

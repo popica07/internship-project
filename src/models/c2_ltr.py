@@ -1,25 +1,8 @@
-"""C2 - learning-to-rank: pointwise vs pairwise vs listwise objectives (H3).
-
-Design fixed in Study C addendum 2 (reports/analysis_plan_preregistration.md,
-commit 59bd4b1), registered before any C2 model:
-- six gradient-boosted contenders that differ only in the objective;
-- training queries = publication months; evaluation queries = scoring months;
-- XGBoost contenders re-use the exact C1 XGBoost draws (+ default), LightGBM
-  contenders the C1 LightGBM draws; one fit each on the v2 fold;
-- selection metric for ALL contenders: mean monthly validation NDCG@100;
-- H3: best-validation LambdaMART vs best-validation pointwise contender,
-  per-month test NDCG@100 (46 months), month bootstrap CI of the mean
-  difference > 0.
-
-Usage:  python -m src.models.c2_ltr --stage tune|final
-"""
-
 import argparse
 import json
 import logging
 import time
 from pathlib import Path
-
 import numpy as np
 import pandas as pd
 from lightgbm import LGBMClassifier, LGBMRanker
@@ -31,14 +14,12 @@ from src.models import b2_kev, classical, study_c_data
 from src.models.b4_ranking import METRICS as B4_METRICS
 from src.models.baselines import SEEDS
 from src.models.c1_revised import configs_from_c1
-
 logger = logging.getLogger(__name__)
 OUTPUT_DIR = Path("outputs")
 CACHE_DIR = Path("data/processed/cache")
 N_JOBS = classical.N_JOBS
 TRUNCATION = 100
-
-CONTENDERS = {  # name: (library, objective type)
+CONTENDERS = {
     "xgb_binary": ("xgboost", "pointwise"),
     "lgbm_binary": ("lightgbm", "pointwise"),
     "xgb_pairwise": ("xgboost", "pairwise"),
@@ -50,7 +31,6 @@ POINTWISE = ["xgb_binary", "lgbm_binary"]
 LAMBDAMART = ["xgb_lambdamart", "lgbm_lambdamart"]
 MONTHLY_METRICS = {**B4_METRICS, "ndcg_at_100": lambda y, s: ndcg_at_k(y, s, 100)}
 N_MONTH_BOOTSTRAP = 2000
-
 
 def make(contender: str, config: dict | None, seed: int):
     c = dict(config or {})
@@ -75,10 +55,7 @@ def make(contender: str, config: dict | None, seed: int):
     if contender == "lgbm_xendcg":
         return LGBMRanker(objective="rank_xendcg", n_jobs=N_JOBS, random_state=seed, verbose=-1, **c)
     raise ValueError(contender)
-
-
 def fit_score(contender: str, config: dict | None, seed: int, data: dict) -> np.ndarray:
-    """Fit on group-sorted training rows; return scores for the evaluation rows."""
     order = np.argsort(data["group_train"], kind="stable")
     X, y, g = data["X_train"].iloc[order], data["y_train"][order], data["group_train"][order]
     model = make(contender, config, seed)
@@ -91,7 +68,6 @@ def fit_score(contender: str, config: dict | None, seed: int, data: dict) -> np.
         model.fit(X, y, group=pd.Series(g).value_counts(sort=False).loc[pd.unique(g)].to_numpy())
     return model.predict(data["X_eval"])
 
-
 def monthly(y: np.ndarray, score: np.ndarray, months: np.ndarray, metric) -> pd.Series:
     out = {}
     for m in np.unique(months):
@@ -99,8 +75,6 @@ def monthly(y: np.ndarray, score: np.ndarray, months: np.ndarray, metric) -> pd.
         if y[idx].sum():
             out[m] = metric(y[idx], score[idx])
     return pd.Series(out)
-
-
 def month_bootstrap(diff: pd.Series, n: int = N_MONTH_BOOTSTRAP, seed: int = 0) -> dict:
     rng = np.random.default_rng(seed)
     d = diff.to_numpy()
@@ -108,9 +82,6 @@ def month_bootstrap(diff: pd.Series, n: int = N_MONTH_BOOTSTRAP, seed: int = 0) 
     return {"mean_diff": float(d.mean()), "ci_low": float(np.quantile(boots, 0.025)),
             "ci_high": float(np.quantile(boots, 0.975)), "p_not_better": float((boots <= 0).mean()),
             "n_months": len(d)}
-
-
-# ---------------------------------------------------------------- tuning
 def tune() -> pd.DataFrame:
     fold = study_c_data.load("v2fold")
     draws = configs_from_c1()
@@ -129,24 +100,17 @@ def tune() -> pd.DataFrame:
     out.to_csv(OUTPUT_DIR / "c2_tuning.csv", index=False)
     pd.DataFrame(val_preds).assign(y=fold["y_eval"]).to_pickle(CACHE_DIR / "c2_val_predictions.pkl")
     return out
-
-
 def selected(tuning: pd.DataFrame) -> pd.DataFrame:
     searched = tuning[tuning.config_id.astype(str) != "default"]
     return searched.loc[searched.groupby("contender")["val_ndcg_at_100"].idxmax()].set_index("contender")
-
-
-# ---------------------------------------------------------------- final
 def final() -> dict:
     from src.tracking import log_experiment
-
     tuning = pd.read_csv(OUTPUT_DIR / "c2_tuning.csv", dtype={"config": str}, keep_default_na=False)
     chosen = selected(tuning)
     chosen.to_csv(OUTPUT_DIR / "c2_selected_configs.csv")
     pointwise = max(POINTWISE, key=lambda c: chosen.loc[c, "val_ndcg_at_100"])
     lambdamart = max(LAMBDAMART, key=lambda c: chosen.loc[c, "val_ndcg_at_100"])
     logger.info("Selected on validation: pointwise %s, LambdaMART %s", pointwise, lambdamart)
-
     data = study_c_data.load("full")
     y, months = data["y_eval"], data["group_eval"]
     preds, rows = {}, []
@@ -165,8 +129,6 @@ def final() -> dict:
     summary = (g.mean().round(4).astype(str) + " ± " + g.std(ddof=0).round(4).astype(str))
     summary = summary.loc[g.mean()["ndcg_at_100"].sort_values(ascending=False).index]
     summary.to_csv(OUTPUT_DIR / "c2_summary.csv")
-
-    # Monthly metrics, per seed then averaged over seeds.
     monthly_rows = []
     for contender in CONTENDERS:
         per_metric = {m: pd.concat([monthly(y, preds[f"{contender}__s{s}"], months, fn) for s in SEEDS], axis=1).mean(axis=1)
@@ -176,14 +138,12 @@ def final() -> dict:
         monthly_rows.append(frame.reset_index().assign(contender=contender))
     monthly_df = pd.concat(monthly_rows, ignore_index=True)
     monthly_df.to_csv(OUTPUT_DIR / "c2_monthly_metrics.csv", index=False)
-
     wide = monthly_df.pivot(index="month", columns="contender", values="ndcg_at_100")
     diff = wide[lambdamart] - wide[pointwise]
     h3 = {"lambdamart": lambdamart, "pointwise": pointwise, **month_bootstrap(diff),
           **{f"wilcoxon_{k}": v for k, v in wilcoxon_pair(wide[lambdamart], wide[pointwise]).items()}}
     h3["H3_supported"] = bool(h3["ci_low"] > 0)
     pd.Series(h3).to_csv(OUTPUT_DIR / "c2_h3.csv", header=["value"])
-
     mean_score = {c: np.mean([preds[f"{c}__s{s}"] for s in SEEDS], axis=0) for c in CONTENDERS}
     secondary = {f"{a}_vs_{b}": b2_kev.paired_bootstrap(y, mean_score[a], mean_score[b])
                  for a, b in [(lambdamart, pointwise), ("xgb_pairwise", pointwise), ("lgbm_xendcg", pointwise)]}
@@ -191,7 +151,6 @@ def final() -> dict:
                                                                       study_c_data.epss_pit_test_scores())
     tests = pd.DataFrame(secondary).T
     tests.to_csv(OUTPUT_DIR / "c2_secondary_tests.csv")
-
     friedman = {}
     for m in ("ndcg_at_100", "map"):
         fn = friedman_nemenyi(monthly_df.pivot(index="month", columns="contender", values=m))
@@ -200,10 +159,8 @@ def final() -> dict:
                        **{f"rank_{k}": v for k, v in fn["mean_ranks"].items()}}
     friedman = pd.DataFrame(friedman).T
     friedman.to_csv(OUTPUT_DIR / "c2_friedman.csv")
-
     pd.DataFrame({"cve_id": data["cve_eval"], "scoring_date": data["scoring_date_eval"], "y": y, **preds}).to_pickle(
         CACHE_DIR / "c2_test_predictions.pkl")
-
     means, stds = g.mean(), g.std(ddof=0)
     for contender in CONTENDERS:
         m = {f"{k}_mean": means.loc[contender, k] for k in metrics}
@@ -220,8 +177,6 @@ def final() -> dict:
                        metrics=m, artifacts=sorted(OUTPUT_DIR.glob("c2_*")) if is_summary else None,
                        tags={"protocol": "v2"})
     return {"summary": summary, "h3": h3, "tests": tests, "friedman": friedman}
-
-
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     parser = argparse.ArgumentParser()

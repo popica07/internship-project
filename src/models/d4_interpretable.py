@@ -1,29 +1,11 @@
-"""D4 - interpretable models: the price of interpretability (descriptive).
-
-Design fixed in the Study D addendum (commit c0a3ee1), before any D4 score:
-- EBM (interpret 0.7.8), RuleFit (imodels 3.0.4), sparse optimal tree
-  (GOSDT 1.0.4, balance=True, threshold-guess binarisation with 200 depth-2
-  stumps, leaf score = training KEV rate of the leaf);
-- RuleFit/GOSDT: median imputation + missing indicators fitted on training rows;
-  EBM: missing values natively;
-- search on the v2 fold (seed 0), selected by validation PR-AUC; final config on
-  the full training set, 10 seeds, test once;
-- PR-AUC / P@100 / NDCG@100 / Brier, paired bootstrap vs C1-R LR, C1-R XGBoost,
-  EPSS-PIT; model size.
-
-Usage:  python -m src.models.d4_interpretable [--stage search|final|all]
-"""
-
 import argparse
 import json
 import logging
 import time
 from pathlib import Path
-
 import numpy as np
 import pandas as pd
 from sklearn.impute import SimpleImputer
-
 from src.evaluation.metrics import average_precision, evaluate
 from src.models import b2_kev, classical, study_c_data
 from src.models.baselines import SEEDS
@@ -41,23 +23,15 @@ GRID = {
 }
 FALLBACK_GRID = [{"max_depth": d} for d in (3, 4)]
 
-
-# ---------------------------------------------------------------- models
 class Imputed:
-    """Median imputation + missing indicators (fitted on training rows) in front of a model."""
-
     def fit_imputer(self, X: pd.DataFrame) -> pd.DataFrame:
         self.imputer = SimpleImputer(strategy="median", add_indicator=True).set_output(transform="pandas")
         return self.imputer.fit_transform(X)
-
     def impute(self, X: pd.DataFrame) -> pd.DataFrame:
         return self.imputer.transform(X)
-
-
 class EBM:
     def __init__(self, config: dict, seed: int):
         from interpret.glassbox import ExplainableBoostingClassifier
-
         self.m = ExplainableBoostingClassifier(random_state=seed, n_jobs=classical.N_JOBS, **config)
 
     def fit(self, X, y):
@@ -71,18 +45,15 @@ class EBM:
         names = self.m.term_names_
         return {"n_terms": len(names), "n_interactions": sum(" & " in n for n in names)}
 
-
 class RuleFit(Imputed):
     def __init__(self, config: dict, seed: int):
         from imodels import RuleFitClassifier
-
         self.m = RuleFitClassifier(random_state=seed, **config)
 
     def fit(self, X, y):
         Xi = self.fit_imputer(X)
         self.m.fit(Xi.to_numpy(), y, feature_names=list(Xi.columns))
         return self
-
     def predict(self, X):
         return self.m.predict_proba(self.impute(X).to_numpy())[:, 1]
 
@@ -92,16 +63,11 @@ class RuleFit(Imputed):
         return {"n_terms": int(len(active)), "n_rules": int((active.type == "rule").sum()),
                 "n_linear": int((active.type == "linear").sum())}
 
-
 class SparseTree(Imputed):
-    """GOSDT on threshold-guess binarised features; leaves scored by training KEV rate."""
-
     def __init__(self, config: dict, seed: int, binarizer=None):
         self.config, self.seed, self.binarizer = config, seed, binarizer
-
     def binarize_fit(self, X, y):
         from gosdt import ThresholdGuessBinarizer
-
         Xi = self.fit_imputer(X)
         self.binarizer = ThresholdGuessBinarizer(n_estimators=200, max_depth=2, random_state=self.seed)
         self.binarizer.set_output(transform="pandas")
@@ -127,53 +93,42 @@ class SparseTree(Imputed):
     def _leaves(self, Xb: pd.DataFrame) -> np.ndarray:
         A = Xb[self.columns].to_numpy().astype(bool)
         out = np.empty(len(A), dtype=object)
-
         def walk(node, rows, path):
             if not hasattr(node, "feature"):
                 out[rows] = path or "root"
                 return
             f = node.feature
             true = A[rows, f]
-            walk(node.left_child, rows[true], path + f"{f}T")  # left = feature true (checked below)
+            walk(node.left_child, rows[true], path + f"{f}T")
             walk(node.right_child, rows[~true], path + f"{f}F")
-
         walk(self.tree, np.arange(len(A)), "")
         return out
-
     def _check_leaves(self, Xb, leaves):
-        """Every leaf must be pure in GOSDT's own prediction, or the left/right convention is wrong."""
+
         pred = self.m.predict(Xb)
         bad = pd.Series(pred).groupby(leaves).nunique().gt(1).any()
         if bad:
             raise ValueError("GOSDT leaf traversal disagrees with GOSDT predictions")
-
     def binarize(self, X):
         return self.binarizer.transform(self.impute(X))
-
     def predict(self, X):
         leaves = self._leaves(self.binarize(X))
         return np.array([self.leaf_score.get(l, self.global_rate) for l in leaves], float)
 
     def size(self) -> dict:
         return {"n_terms": len(self.leaf_score), "n_leaves": len(self.leaf_score)}
-
-
 class WeightedCART(Imputed):
-    """Registered fallback if GOSDT returns no tree with more than one leaf."""
 
     def __init__(self, config: dict, seed: int):
         from sklearn.tree import DecisionTreeClassifier
 
         self.m = DecisionTreeClassifier(class_weight="balanced", random_state=seed, **config)
-
     def fit(self, X, y):
         self.m.fit(self.fit_imputer(X), y)
         return self
-
     def predict(self, X):
-        # balanced weights distort leaf probabilities; score by training KEV rate per leaf instead
-        return self.leaf_rate[self.m.apply(self.impute(X))]
 
+        return self.leaf_rate[self.m.apply(self.impute(X))]
     def finish(self, X, y):
         leaves = self.m.apply(self.impute(X))
         rate = np.zeros(self.m.tree_.node_count)
@@ -181,15 +136,10 @@ class WeightedCART(Imputed):
         rate[s.index] = s.values
         self.leaf_rate = rate
         return self
-
     def size(self) -> dict:
         return {"n_terms": int(self.m.get_n_leaves()), "n_leaves": int(self.m.get_n_leaves())}
-
-
 def make(kind: str, config: dict, seed: int):
     return {"ebm": EBM, "rulefit": RuleFit, "gosdt": SparseTree, "cart_fallback": WeightedCART}[kind](config, seed)
-
-
 def fit_predict(kind, config, seed, X_tr, y_tr, X_ev, **kw):
     m = make(kind, config, seed)
     t = time.time()
@@ -201,18 +151,12 @@ def fit_predict(kind, config, seed, X_tr, y_tr, X_ev, **kw):
         m.finish(X_tr, y_tr)
     return m, m.predict(X_ev), time.time() - t
 
-
-# ---------------------------------------------------------------- stages
 def _gosdt_child(bin_path: str, cfg: dict, out_path: str):
-    """Runs in a separate process: GOSDT's native code can die without a Python exception
-    (depth 4 was killed silently in the first D4 run), which must be recorded, not crash D4."""
     Xb, y, imputer, binarizer, X_eval = pd.read_pickle(bin_path)
     m = SparseTree(cfg, 0, binarizer=binarizer)
     t = time.time()
     m.fit(None, y, Xb=Xb, imputer=imputer)
     pd.to_pickle((m.predict(X_eval), time.time() - t, m.size()), out_path)
-
-
 def _gosdt_isolated(bin_path, cfg) -> tuple[np.ndarray, float, dict]:
     import multiprocessing as mp
     from concurrent.futures import ProcessPoolExecutor
@@ -220,25 +164,22 @@ def _gosdt_isolated(bin_path, cfg) -> tuple[np.ndarray, float, dict]:
     out = CACHE_DIR / "d4_gosdt_child_out.pkl"
     out.unlink(missing_ok=True)
     with ProcessPoolExecutor(max_workers=1, mp_context=mp.get_context("spawn")) as ex:
-        ex.submit(_gosdt_child, str(bin_path), cfg, str(out)).result()  # BrokenProcessPool if killed
+        ex.submit(_gosdt_child, str(bin_path), cfg, str(out)).result()
     return pd.read_pickle(out)
-
-
 def search() -> pd.DataFrame:
     from src.tracking import log_experiment
 
     fold = study_c_data.load("v2fold")
     path = OUTPUT_DIR / "d4_search.csv"
     done = pd.read_csv(path) if path.exists() else pd.DataFrame(columns=["kind", "config_id"])
-    # Failed configs are kept as failures and not retried: GOSDT depth 4 exhausted memory, swap filled
-    # the disk ("No space left on device") and took the whole first run down with it.
+
     rows = done.to_dict("records")
     have = {(r["kind"], int(r["config_id"])) for r in rows}
     bin_path = CACHE_DIR / "d4_gosdt_v2fold_binarised.pkl"
     for kind, grid in GRID.items():
         for cid, cfg in enumerate(grid):
             if (kind, cid) in have:
-                continue  # resumed: deterministic seed-0 fit already recorded
+                continue
             logger.info("D4 search %s %s", kind, cfg)
             try:
                 if kind == "gosdt":
@@ -254,7 +195,7 @@ def search() -> pd.DataFrame:
                     size = m.size()
                 rows.append({"kind": kind, "config_id": cid, "config": json.dumps(cfg),
                              "val_pr_auc": average_precision(fold["y_eval"], p), "fit_seconds": sec, **size})
-            except Exception as e:  # recorded, never silently dropped
+            except Exception as e:
                 logger.warning("D4 search %s %s failed: %r", kind, cfg, e)
                 rows.append({"kind": kind, "config_id": cid, "config": json.dumps(cfg), "val_pr_auc": np.nan,
                              "error": repr(e)[:200]})
@@ -270,7 +211,7 @@ def search() -> pd.DataFrame:
         res = pd.DataFrame(rows)
     res.to_csv(OUTPUT_DIR / "d4_search.csv", index=False)
     ok = res[res.val_pr_auc.notna()]
-    if "n_leaves" in ok:  # a one-leaf tree is a constant ranker, never "selected"
+    if "n_leaves" in ok:
         ok = ok[~((ok.kind == "gosdt") & (ok.n_leaves <= 1))]
     sel = ok.loc[ok.groupby("kind").val_pr_auc.idxmax()].set_index("kind")
     sel.to_csv(OUTPUT_DIR / "d4_selected_configs.csv")
@@ -281,11 +222,8 @@ def search() -> pd.DataFrame:
                    artifacts=[OUTPUT_DIR / "d4_search.csv", OUTPUT_DIR / "d4_selected_configs.csv"],
                    tags={"protocol": "v2", "study": "D"})
     return sel
-
-
 def final() -> dict:
     from src.tracking import log_experiment
-
     sel = pd.read_csv(OUTPUT_DIR / "d4_selected_configs.csv", index_col=0)
     data = study_c_data.load("full")
     y = data["y_eval"]
@@ -311,7 +249,7 @@ def final() -> dict:
                     pd.to_pickle(m, CACHE_DIR / "d4_ebm_s0.pkl")
                 if seed == 0:
                     pd.to_pickle(m, CACHE_DIR / f"d4_{kind}_s0.pkl")
-                pd.DataFrame(preds).to_pickle(pred_path)  # checkpoint per seed
+                pd.DataFrame(preds).to_pickle(pred_path)
             rows.append({"kind": kind, "seed": seed, **evaluate(y, p, is_probability=True)})
     results = pd.DataFrame(rows)
     results.to_csv(OUTPUT_DIR / "d4_results_by_seed.csv", index=False)
@@ -320,7 +258,6 @@ def final() -> dict:
     g = results.groupby("kind")[REPORT]
     summary = g.mean().round(4).astype(str) + " ± " + g.std(ddof=0).round(4).astype(str)
     summary.to_csv(OUTPUT_DIR / "d4_summary.csv")
-
     c1r = pd.read_pickle(CACHE_DIR / "c1r_test_predictions.pkl")
     refs = {"C1R_logreg": np.mean([c1r[f"logreg_tuned__s{s}"] for s in SEEDS], axis=0),
             "C1R_xgboost": np.mean([c1r[f"xgboost_tuned__s{s}"] for s in SEEDS], axis=0),
@@ -337,22 +274,14 @@ def final() -> dict:
                    metrics={f"pr_auc_{k}": float(v) for k, v in g.mean()["pr_auc"].items()},
                    artifacts=sorted(OUTPUT_DIR.glob("d4_*")), tags={"protocol": "v2", "study": "D"})
     return {"summary": summary, "tests": tests}
-
-
 def load_model(path):
-    """Load a cached D4 model. The final stage ran as `python -m`, so its pickles reference
-    `__main__.EBM` etc.; expose the classes there before unpickling."""
     import __main__
     for cls in (EBM, RuleFit, SparseTree, WeightedCART):
         if not hasattr(__main__, cls.__name__):
             setattr(__main__, cls.__name__, cls)
     return pd.read_pickle(path)
-
-
 def agreement() -> pd.DataFrame:
-    """EBM global term importance joins D1's Kendall-tau ranking-agreement table (pre-registered)."""
     from scipy.stats import kendalltau
-
     d1 = pd.read_csv(OUTPUT_DIR / "d1_shap_mean_abs.csv", index_col="feature")
     perm = pd.read_csv(OUTPUT_DIR / "d1_permutation_importance.csv")
     perm = perm[~perm.unit.str.startswith("GROUP:")].pivot(index="unit", columns="model",
@@ -368,7 +297,6 @@ def agreement() -> pd.DataFrame:
                          index=names)
     agree.to_csv(OUTPUT_DIR / "d4_global_ranking_agreement.csv")
     return agree
-
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")

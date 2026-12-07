@@ -1,30 +1,9 @@
-"""C1 - classical ML suite: 6 families, tuned on a time-ordered validation fold.
-
-Design fixed in the Study C pre-registration addendum
-(reports/analysis_plan_preregistration.md, registered before any C model):
-- data / features / labels / evaluation set exactly as B2;
-- random search, 20 configurations per family (sampled with seed 0), each
-  fitted once on CVEs published < 2022-01-01 (KEV as of 2022-01-01) and scored
-  on 2022 CVEs (KEV as of 2023-01-01); best validation PR-AUC is selected;
-- the selected and the default configuration are refitted on all training
-  data (< 2023-01-01) with 10 seeds and evaluated once on test;
-- H2: best-validation GBM family vs LR and vs DT, paired bootstrap of PR-AUC;
-- H1b: best-validation model overall vs point-in-time EPSS, PR-AUC and P@100;
-- Friedman + Nemenyi across families on B4's monthly batches.
-
-No class weighting, no early stopping (see addendum).
-
-Usage:  python -m src.models.classical              (full run)
-        python -m src.models.classical --tune-only  (validation search only)
-"""
-
 import argparse
 import json
 import logging
 import os
 import time
 from pathlib import Path
-
 import numpy as np
 import pandas as pd
 from catboost import CatBoostClassifier
@@ -37,7 +16,6 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.tree import DecisionTreeClassifier
 from xgboost import XGBClassifier
-
 from src.evaluation.labels import kev_label_asof
 from src.evaluation.metrics import evaluate
 from src.evaluation.statistical import friedman_nemenyi
@@ -45,9 +23,7 @@ from src.features import FeatureBuilder, load_l1, temporal_task
 from src.models import b2_kev
 from src.models.b4_ranking import METRICS as MONTHLY_METRICS
 from src.models.baselines import SEEDS
-
 logger = logging.getLogger(__name__)
-
 SPLIT_DATE = "2023-01-01"
 VAL_SPLIT, VAL_END = "2022-01-01", "2023-01-01"
 N_CONFIGS = 20
@@ -58,19 +34,12 @@ OUTPUT_DIR = Path("outputs")
 CACHE_DIR = Path("data/processed/cache")
 PREDICTIONS_PATH = CACHE_DIR / "c1_test_predictions.pkl"
 N_JOBS = int(os.environ.get("C1_N_JOBS", 8))
-
-
-# ---------------------------------------------------------------- search spaces
 def _log_uniform(rng, low, high):
     return float(np.exp(rng.uniform(np.log(low), np.log(high))))
 
-
 def _log_int(rng, low, high):
     return int(round(_log_uniform(rng, low, high)))
-
-
 def sample_config(family: str, rng: np.random.Generator) -> dict:
-    """One draw from the pre-registered space for `family`."""
     if family == "logreg":
         return {"C": _log_uniform(rng, 1e-3, 10)}
     if family == "decision_tree":
@@ -94,18 +63,11 @@ def sample_config(family: str, rng: np.random.Generator) -> dict:
         return {"iterations": int(rng.integers(200, 801)), "learning_rate": _log_uniform(rng, 0.01, 0.2),
                 "depth": int(rng.integers(4, 9)), "l2_leaf_reg": _log_uniform(rng, 1, 10)}
     raise ValueError(family)
-
-
 def _impute_scale(model):
     return make_pipeline(SimpleImputer(strategy="median", add_indicator=True), StandardScaler(), model)
-
-
 def _impute(model):
     return make_pipeline(SimpleImputer(strategy="median", add_indicator=True), model)
-
-
 def make_model(family: str, config: dict | None, seed: int):
-    """config=None gives the library default (reported alongside the tuned model)."""
     c = dict(config or {})
     if family == "logreg":
         return _impute_scale(LogisticRegression(max_iter=3000, random_state=seed, **c))
@@ -123,22 +85,14 @@ def make_model(family: str, config: dict | None, seed: int):
         return CatBoostClassifier(thread_count=N_JOBS, random_seed=seed, verbose=False,
                                   allow_writing_files=False, **c)
     raise ValueError(family)
-
-
 def predict(model, X) -> np.ndarray:
     return model.predict_proba(X)[:, 1]
-
-
-# ---------------------------------------------------------------- data
 def build(split: str, test_end: str | None = None) -> dict:
     task = temporal_task(load_l1(), split, test_end=test_end)
     builder = FeatureBuilder(use_epss=True).fit(task["train"])
     task["X_train"] = builder.transform(task["train"], task["train_dates"])
     task["X_test"] = builder.transform(task["test"], task["test_dates"])
     return task
-
-
-# ---------------------------------------------------------------- tuning
 def tune() -> pd.DataFrame:
     task = build(VAL_SPLIT, test_end=VAL_END)
     y_val = kev_label_asof(task["test"], VAL_END).to_numpy()
@@ -161,20 +115,12 @@ def tune() -> pd.DataFrame:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     results.to_csv(OUTPUT_DIR / "c1_tuning.csv", index=False)
     return results
-
-
 def selected_configs(tuning: pd.DataFrame) -> dict:
-    """Best *searched* config per family (the default is reported, not selectable)."""
     searched = tuning[tuning.config_id.astype(str) != "default"]
     best = searched.loc[searched.groupby("family")["val_pr_auc"].idxmax()]
     return {r.family: {"config": json.loads(r.config), "val_pr_auc": r.val_pr_auc} for r in best.itertuples()}
-
-
-# ---------------------------------------------------------------- main run
 def run(tuning: pd.DataFrame | None = None, tag: str = "c1", variants: tuple = ("tuned", "default")) -> dict:
-    """`tag` names outputs/MLflow runs (c1 = registered C1; c1r = protocol v2 re-selection)."""
     from src.tracking import log_experiment
-
     tuning = tune() if tuning is None else tuning
     chosen = selected_configs(tuning)
     best_gbm = max(GBM_FAMILIES, key=lambda f: chosen[f]["val_pr_auc"])
@@ -194,14 +140,11 @@ def run(tuning: pd.DataFrame | None = None, tag: str = "c1", variants: tuple = (
                              **evaluate(y, p, is_probability=True)})
     results = pd.DataFrame(rows)
     results.to_csv(OUTPUT_DIR / f"{tag}_results_by_seed.csv", index=False)
-
     metrics = ["pr_auc", "precision_at_10", "precision_at_100", "ndcg_at_100", "mrr", "roc_auc", "brier", "ece"]
     grouped = results.groupby(["family", "variant"])[metrics]
     summary = grouped.mean().round(4).astype(str) + " ± " + grouped.std(ddof=0).round(4).astype(str)
     summary = summary.loc[grouped.mean()["pr_auc"].sort_values(ascending=False).index]
     summary.to_csv(OUTPUT_DIR / f"{tag}_summary.csv")
-
-    # Seed-averaged scores for the hypothesis tests.
     mean_score = {f: np.mean([preds[f"{f}_tuned__s{s}"] for s in SEEDS], axis=0) for f in FAMILIES}
     b2 = pd.read_pickle(b2_kev.PREDICTIONS_PATH)
     if not (b2["cve_id"].to_numpy() == task["test"]["cve_id"].to_numpy()).all():
@@ -212,7 +155,7 @@ def run(tuning: pd.DataFrame | None = None, tag: str = "c1", variants: tuple = (
         f"H2_{best_gbm}_vs_decision_tree": b2_kev.paired_bootstrap(y, mean_score[best_gbm], mean_score["decision_tree"]),
         f"H1b_{best_overall}_vs_epss_pit": b2_kev.paired_bootstrap(y, mean_score[best_overall], epss_pit),
     }
-    for f in GBM_FAMILIES:  # secondary
+    for f in GBM_FAMILIES:
         if f != best_gbm:
             tests[f"secondary_{f}_vs_logreg"] = b2_kev.paired_bootstrap(y, mean_score[f], mean_score["logreg"])
             tests[f"secondary_{f}_vs_decision_tree"] = b2_kev.paired_bootstrap(y, mean_score[f], mean_score["decision_tree"])
@@ -221,8 +164,6 @@ def run(tuning: pd.DataFrame | None = None, tag: str = "c1", variants: tuple = (
     h2 = all(tests[k]["pr_auc_ci_low"] > 0 for k in tests if k.startswith("H2_"))
     h1b_key = f"H1b_{best_overall}_vs_epss_pit"
     h1b = tests[h1b_key]["pr_auc_ci_low"] > 0 and tests[h1b_key]["p_at_100_ci_low"] > 0
-
-    # Friedman + Nemenyi over monthly batches (tuned models, seed-averaged per month).
     months = task["test_dates"].to_numpy()
     monthly = []
     for month in np.unique(months):
@@ -242,12 +183,10 @@ def run(tuning: pd.DataFrame | None = None, tag: str = "c1", variants: tuple = (
         friedman[m] = {"statistic": fn["statistic"], "p_value": fn["p_value"], "n_months": fn["n_blocks"],
                        **{f"rank_{k}": v for k, v in fn["mean_ranks"].items()}}
     pd.DataFrame(friedman).T.to_csv(OUTPUT_DIR / f"{tag}_friedman.csv")
-
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     pd.concat([b2[["cve_id", "published_date", "scoring_date", "y"]], pd.DataFrame(preds)], axis=1).to_pickle(CACHE_DIR / f"{tag}_test_predictions.pkl")
     pd.Series({f: json.dumps(c["config"]) for f, c in chosen.items()}).to_csv(OUTPUT_DIR / f"{tag}_selected_configs.csv",
                                                                              header=["config"])
-
     means, stds = grouped.mean(), grouped.std(ddof=0)
     for (family, variant) in means.index:
         m = {f"{k}_mean": means.loc[(family, variant), k] for k in metrics}
@@ -264,12 +203,9 @@ def run(tuning: pd.DataFrame | None = None, tag: str = "c1", variants: tuple = (
                                "best_gbm": best_gbm, "best_overall": best_overall},
                        metrics=m, artifacts=sorted(OUTPUT_DIR.glob(f"{tag}_*")) if is_summary_run else None,
                        tags={"protocol": "v2" if tag == "c1r" else "v1"})
-
     return {"tuning": tuning, "chosen": chosen, "best_gbm": best_gbm, "best_overall": best_overall,
             "summary": summary, "tests": tests_df, "H2_supported": h2, "H1b_supported": h1b,
             "friedman": pd.DataFrame(friedman).T}
-
-
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     parser = argparse.ArgumentParser()

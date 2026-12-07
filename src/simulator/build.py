@@ -1,44 +1,24 @@
-"""A5 - build the L3 simulated estate end to end.
-
-Usage:
-    python -m src.simulator.build
-
-Writes:
-    data/simulator/l3_simulated_findings.csv   one row per finding, labelled
-    data/simulator/l3_assets.csv               the estate itself
-    data/simulator/l3_simulator_parameters.csv every parameter used (rule 7)
-
-The pipeline is: bank structure -> assets -> IAM graph -> inject real L1/L2
-findings -> lifecycle (SLA, recurrence) -> label.
-"""
-
 import logging
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-
 from src.simulator.assets import generate_assets
 from src.simulator.config import DEFAULT_CONFIG, PRIORITY_ORDER, SimulatorConfig, as_records
 from src.simulator.iam import asset_exposure_features, build_iam_graph
 from src.simulator.injector import inject_findings
 from src.simulator.labeller import label_findings
 from src.simulator.temporal import apply_lifecycle
-
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
-
 L1_PATH = Path("data/processed/l1_vulnerabilities.csv")
 L2_PATH = Path("data/processed/l2_misconfig_catalog.csv")
 OUTPUT_DIR = Path("data/simulator")
-
 FINDINGS_PATH = OUTPUT_DIR / "l3_simulated_findings.csv"
 ASSETS_PATH = OUTPUT_DIR / "l3_assets.csv"
 PARAMETERS_PATH = OUTPUT_DIR / "l3_simulator_parameters.csv"
-
 L1_COLUMNS = ["cve_id", "published_date", "cvss_score", "cvss_severity",
               "epss_score", "epss_percentile", "in_kev", "public_exploit"]
-
 
 def build(config: SimulatorConfig = DEFAULT_CONFIG) -> dict:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -56,8 +36,6 @@ def build(config: SimulatorConfig = DEFAULT_CONFIG) -> dict:
     findings = apply_lifecycle(findings, assets, config, rng)
     findings = label_findings(findings, assets, config, rng)
 
-    # Carry the asset context onto each finding so downstream experiments have
-    # one flat table, while asset_id stays available for grouped splits.
     context_columns = [
         "asset_id", "business_unit", "environment", "provider", "region", "asset_type",
         "criticality_tier", "internet_facing", "pci_scope", "dora_scope", "regulatory_scope",
@@ -65,15 +43,11 @@ def build(config: SimulatorConfig = DEFAULT_CONFIG) -> dict:
     ]
     findings = findings.merge(assets[context_columns], on="asset_id", how="left")
     findings = findings.sort_values("first_seen", kind="stable").reset_index(drop=True)
-
     findings.to_csv(FINDINGS_PATH, index=False)
     assets.to_csv(ASSETS_PATH, index=False)
     pd.DataFrame(as_records(config)).to_csv(PARAMETERS_PATH, index=False)
-
     from sklearn.metrics import adjusted_mutual_info_score
-
     from src.tracking import log_experiment
-
     label_share = findings["priority_label"].value_counts(normalize=True)
     vulns = findings[findings["source_layer"] == "L1"]
     log_experiment(
@@ -92,15 +66,11 @@ def build(config: SimulatorConfig = DEFAULT_CONFIG) -> dict:
         },
         artifacts=[PARAMETERS_PATH],
     )
-
     return {"findings": findings, "assets": assets, "principals": principals, "config": config}
-
-
 def log_stats(results: dict) -> None:
     findings = results["findings"]
     assets = results["assets"]
     config = results["config"]
-
     print()
     print("=" * 72)
     print("A5 L3 estate simulator")
@@ -143,12 +113,8 @@ def log_stats(results: dict) -> None:
     print()
     print(f"Written to {FINDINGS_PATH}, {ASSETS_PATH}, {PARAMETERS_PATH}")
     print("=" * 72)
-
-
 def main() -> None:
     results = build()
     log_stats(results)
-
-
 if __name__ == "__main__":
     main()

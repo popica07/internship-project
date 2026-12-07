@@ -1,4 +1,3 @@
-"""Pipeline tests for the D6 parser, on the FAKE sample export only (never real data)."""
 from pathlib import Path
 
 import pandas as pd
@@ -22,7 +21,7 @@ def test_sample_parses_completely():
     assert long.groupby("participant").size().eq(176).all()
     cards = long[long.kind == "card"]
     assert cards.groupby("participant").cve_id.nunique().eq(24).all()
-    assert cards.groupby(["participant", "format"]).position.nunique().eq(4).all()   # 4 cards per format
+    assert cards.groupby(["participant", "format"]).position.nunique().eq(4).all()
     assert long.loc[long.question_id.str.endswith("_T6") & long.answered, "value"].between(1, 7).all()
 
 

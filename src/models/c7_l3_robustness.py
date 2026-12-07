@@ -1,41 +1,17 @@
-"""C7 - L3 robustness sweeps (exploratory, descriptive; L3 is SIMULATED).
-
-Design: Study C addendum 3, reports/analysis_plan_preregistration.md
-(commit dafbf3c), registered before any C7 model ran.
-
-The stored L3 findings are relabelled under each configuration with
-src/simulator/labeller.py (the estate itself is not regenerated). Target,
-model and splits are those of C4 L3: High/Critical, XGBoost defaults,
-finding-only / context-only / all features, 10 grouped-by-asset 80/20 splits.
-
-- C7a  misconfig_scale       in {0.25, 0.40, 0.55, 0.70, 0.85, 1.00}
-- C7b  noise_level           in {0, 0.05, 0.10, 0.20, 0.30, 0.40}  (train noisy; test clean and noisy)
-- C7c  real_component_weight in {0.40, 0.50, 0.60, 0.70, 0.80}
-
-Thresholds are "recalibrated" (score quantiles reproducing the default
-class sizes) for every model; class sizes under the "fixed" default
-thresholds are reported descriptively.
-
-Usage:  python -m src.models.c7_l3_robustness
-"""
-
 import logging
 from dataclasses import replace
 from pathlib import Path
-
 import numpy as np
 import pandas as pd
 from sklearn.metrics import adjusted_mutual_info_score
 from sklearn.model_selection import GroupShuffleSplit
 from xgboost import XGBClassifier
-
 from src.evaluation.metrics import evaluate
 from src.models import classical
 from src.models.baselines import SEEDS
 from src.models.c4_ablation import CONTEXT, FINDING
 from src.simulator import labeller
 from src.simulator.config import DEFAULT_CONFIG, PRIORITY_ORDER
-
 logger = logging.getLogger(__name__)
 OUTPUT_DIR = Path("outputs")
 FINDINGS = Path("data/simulator/l3_simulated_findings.csv")
@@ -48,47 +24,36 @@ SWEEPS = {
 NOISE = [0.0, 0.05, 0.10, 0.20, 0.30, 0.40]
 POSITIVE = ["High", "Critical"]
 REPORT = ["pr_auc", "precision_at_100", "roc_auc"]
-
-
 def load() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     f = pd.read_csv(FINDINGS, low_memory=False)
     a = pd.read_csv(ASSETS, low_memory=False)
     X = f[FINDING + CONTEXT].copy()
-    for col in X.columns:                       # identical preprocessing to C4 L3
+    for col in X.columns:
         if X[col].dtype == object:
             X[col] = X[col].astype("category")
         elif X[col].dtype == bool:
             X[col] = X[col].astype(int)
     return f, a, X
-
-
 def score(f, a, cfg) -> np.ndarray:
     real = labeller.compute_real_component(f, cfg)
     ctx = labeller.compute_context_component(f, a, cfg)
     return cfg.real_component_weight * real + cfg.context_component_weight * ctx
 
-
 def default_shares(f, a) -> dict:
     lab = labeller.assign_labels(score(f, a, DEFAULT_CONFIG), DEFAULT_CONFIG)
     return {k: float(np.mean(lab == k)) for k in PRIORITY_ORDER}
-
-
 def recalibrated(s: np.ndarray, shares: dict) -> np.ndarray:
-    """Thresholds at the score quantiles that reproduce the default class sizes."""
     crit = np.quantile(s, 1 - shares["Critical"])
     high = np.quantile(s, 1 - shares["Critical"] - shares["High"])
     med = np.quantile(s, shares["Low"])
     cfg = replace(DEFAULT_CONFIG, threshold_critical=crit, threshold_high=high, threshold_medium=med)
     return labeller.assign_labels(s, cfg)
 
-
 def describe(f, labels: np.ndarray) -> dict:
     pos = np.isin(labels, POSITIVE)
     return {**{f"share_{k}": float(np.mean(labels == k)) for k in PRIORITY_ORDER},
             "ami_source_layer": float(adjusted_mutual_info_score(f.source_layer, labels)),
             "l2_share_of_high_critical": float((f.source_layer.to_numpy()[pos] == "L2").mean()) if pos.any() else np.nan}
-
-
 def fit_eval(X, groups, y_train_full, y_eval_sets: dict, seed: int) -> list[dict]:
     tr, te = next(GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=seed).split(X, groups=groups))
     rows = []
@@ -139,9 +104,7 @@ def noise(f, a, X) -> tuple[pd.DataFrame, pd.DataFrame]:
         logger.info("C7b noise=%.2f done", n)
     return pd.DataFrame(results), pd.DataFrame(desc)
 
-
 def reading(summary: pd.DataFrame) -> pd.DataFrame:
-    """The registered reading rule: does C4's L3 ablation conclusion hold in each configuration?"""
     rows = []
     for (sw, v, tl), g in summary.groupby(["sweep", "value", "test_label"]):
         m, sd = g.set_index("feature_set")["pr_auc_mean"], g.set_index("feature_set")["pr_auc_std"]
@@ -151,11 +114,8 @@ def reading(summary: pd.DataFrame) -> pd.DataFrame:
                      "largest_std": float(sd.max()),
                      "holds": bool((m["all"] - best_single > sd.max()) and best_single < 0.9)})
     return pd.DataFrame(rows)
-
-
 def run() -> dict:
     from src.tracking import log_experiment
-
     f, a, X = load()
     shares = default_shares(f, a)
     res_s, desc_s = sweep(f, a, X, shares)
@@ -179,8 +139,6 @@ def run() -> dict:
                             "first_noise_below_0_9_clean": float(below.value.min()) if len(below) else -1.0},
                    artifacts=sorted(OUTPUT_DIR.glob("c7_*")), tags={"layer": "L3_simulated", "study": "C"})
     return {"summary": summary, "descriptives": desc, "reading": read}
-
-
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     pd.set_option("display.width", 250, "display.max_rows", 200)

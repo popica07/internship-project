@@ -1,39 +1,20 @@
-"""C3 - deep tabular models: MLP, TabNet, FT-Transformer (H4).
-
-Design fixed in Study C addendum 2 (commit 59bd4b1), before any C3 model:
-- inputs: median imputation + missing indicators + standard scaling, fitted
-  on the training rows; unweighted BCE; no early stopping; epochs searched;
-- search on the v2 fold, one fit each (seed 0): MLP 20 configs, TabNet 10,
-  FT-Transformer 8 (budget set by a speed-only benchmark); select on
-  validation PR-AUC; refit with 10 seeds, test once;
-- H4 (deep models do NOT beat GBMs): best-validation deep model vs the C1-R
-  best-validation GBM (XGBoost, cached test scores), paired bootstrap of
-  PR-AUC; supported if the CI of deep - GBM is not entirely above 0.
-
-Usage:  python -m src.models.c3_deep --stage tune|final
-"""
-
 import argparse
 import json
 import logging
 import time
 from pathlib import Path
-
 import numpy as np
 import pandas as pd
-# torch MUST be imported before lightgbm/xgboost (pulled in via src.models):
-# the other order loads two OpenMP runtimes and segfaults on macOS.
+
 import torch
 import torch.nn as nn
 from sklearn.impute import SimpleImputer
 from sklearn.metrics import average_precision_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
-
 from src.evaluation.metrics import evaluate
 from src.models import b2_kev, classical, study_c_data
 from src.models.baselines import SEEDS
-
 logger = logging.getLogger(__name__)
 OUTPUT_DIR = Path("outputs")
 CACHE_DIR = Path("data/processed/cache")
@@ -42,11 +23,8 @@ N_CONFIGS = {"mlp": 20, "tabnet": 10, "ft_transformer": 8}
 SEARCH_SEED = 0
 torch.set_num_threads(classical.N_JOBS)
 
-
-# ---------------------------------------------------------------- search spaces
 def _log_uniform(rng, low, high):
     return float(np.exp(rng.uniform(np.log(low), np.log(high))))
-
 
 def sample_config(model: str, rng: np.random.Generator) -> dict:
     if model == "mlp":
@@ -64,12 +42,7 @@ def sample_config(model: str, rng: np.random.Generator) -> dict:
                 "lr": _log_uniform(rng, 1e-4, 1e-3), "weight_decay": _log_uniform(rng, 1e-6, 1e-4),
                 "epochs": int(rng.choice([2, 4, 6]))}
     raise ValueError(model)
-
-
-# ---------------------------------------------------------------- networks
 class FTTransformer(nn.Module):
-    """Feature tokenizer + [CLS] + pre-norm Transformer (Gorishniy et al. 2021; GELU FFN)."""
-
     def __init__(self, n_features: int, d_token: int, blocks: int, attention_dropout: float, ffn_dropout: float):
         super().__init__()
         self.weight = nn.Parameter(torch.empty(n_features, d_token))
@@ -87,15 +60,12 @@ class FTTransformer(nn.Module):
         tokens = x.unsqueeze(-1) * self.weight + self.bias
         tokens = torch.cat([self.cls.expand(len(x), -1, -1), tokens], dim=1)
         return self.head(self.encoder(tokens)[:, 0]).squeeze(-1)
-
-
 def mlp(n_features: int, layers: int, width: int, dropout: float) -> nn.Module:
     blocks, d = [], n_features
     for _ in range(layers):
         blocks += [nn.Linear(d, width), nn.ReLU(), nn.Dropout(dropout)]
         d = width
     return nn.Sequential(*blocks, nn.Linear(d, 1), nn.Flatten(0))
-
 
 def _train_torch(net: nn.Module, X: np.ndarray, y: np.ndarray, c: dict, seed: int, batch: int = 1024) -> nn.Module:
     gen = torch.Generator().manual_seed(seed)
@@ -110,15 +80,11 @@ def _train_torch(net: nn.Module, X: np.ndarray, y: np.ndarray, c: dict, seed: in
             nn.functional.binary_cross_entropy_with_logits(net(Xt[idx]), yt[idx]).backward()
             opt.step()
     return net
-
-
 @torch.no_grad()
 def _predict_torch(net: nn.Module, X: np.ndarray) -> np.ndarray:
     net.eval()
     Xt = torch.from_numpy(X)
     return np.concatenate([torch.sigmoid(net(Xt[i:i + 8192])).numpy() for i in range(0, len(Xt), 8192)])
-
-
 def fit_predict(model: str, config: dict, seed: int, data: dict) -> np.ndarray:
     prep = make_pipeline(SimpleImputer(strategy="median", add_indicator=True), StandardScaler())
     X_tr = prep.fit_transform(data["X_train"]).astype(np.float32)
@@ -128,12 +94,11 @@ def fit_predict(model: str, config: dict, seed: int, data: dict) -> np.ndarray:
     np.random.seed(seed)
     if model == "tabnet":
         from pytorch_tabnet.tab_model import TabNetClassifier
-
         clf = TabNetClassifier(n_d=config["n_d"], n_a=config["n_a"], n_steps=config["n_steps"],
                                gamma=config["gamma"], lambda_sparse=config["lambda_sparse"],
                                optimizer_params={"lr": config["lr"]}, seed=seed, verbose=0, device_name="cpu")
         clf.fit(X_tr, y_tr, max_epochs=config["epochs"], batch_size=4096, virtual_batch_size=256,
-                drop_last=False)  # no eval_set -> no early stopping
+                drop_last=False)
         return clf.predict_proba(X_ev)[:, 1]
     if model == "mlp":
         net = mlp(X_tr.shape[1], config["layers"], config["width"], config["dropout"])
@@ -143,9 +108,6 @@ def fit_predict(model: str, config: dict, seed: int, data: dict) -> np.ndarray:
     else:
         raise ValueError(model)
     return _predict_torch(_train_torch(net, X_tr, y_tr, config, seed), X_ev)
-
-
-# ---------------------------------------------------------------- stages
 def tune() -> pd.DataFrame:
     fold = study_c_data.load("v2fold")
     rows, val_preds = [], {}
@@ -160,20 +122,16 @@ def tune() -> pd.DataFrame:
                          "val_pr_auc": average_precision_score(fold["y_eval"], p),
                          "seconds": round(time.time() - start, 1)})
             logger.info("C3 tune %s %d val PR-AUC %.4f (%.0fs)", model, i, rows[-1]["val_pr_auc"], rows[-1]["seconds"])
-            pd.DataFrame(rows).to_csv(OUTPUT_DIR / "c3_tuning.csv", index=False)  # checkpoint
+            pd.DataFrame(rows).to_csv(OUTPUT_DIR / "c3_tuning.csv", index=False)
     pd.DataFrame(val_preds).assign(y=fold["y_eval"]).to_pickle(CACHE_DIR / "c3_val_predictions.pkl")
     return pd.DataFrame(rows)
-
-
 def final() -> dict:
     from src.tracking import log_experiment
-
     tuning = pd.read_csv(OUTPUT_DIR / "c3_tuning.csv")
     chosen = tuning.loc[tuning.groupby("model")["val_pr_auc"].idxmax()].set_index("model")
     chosen.to_csv(OUTPUT_DIR / "c3_selected_configs.csv")
     best_deep = chosen["val_pr_auc"].idxmax()
     logger.info("Selected on validation: best deep model %s", best_deep)
-
     data = study_c_data.load("full")
     y = data["y_eval"]
     path = CACHE_DIR / "c3_test_predictions.pkl"
@@ -182,7 +140,7 @@ def final() -> dict:
         config = json.loads(chosen.loc[model, "config"])
         for seed in SEEDS:
             key = f"{model}__s{seed}"
-            if key in preds:  # checkpoint from an interrupted run
+            if key in preds:
                 continue
             start = time.time()
             preds[key] = fit_predict(model, config, seed, data)
@@ -198,7 +156,6 @@ def final() -> dict:
     summary = g.mean().round(4).astype(str) + " ± " + g.std(ddof=0).round(4).astype(str)
     summary = summary.loc[g.mean()["pr_auc"].sort_values(ascending=False).index]
     summary.to_csv(OUTPUT_DIR / "c3_summary.csv")
-
     c1r = pd.read_pickle(CACHE_DIR / "c1r_test_predictions.pkl")
     if not (c1r["cve_id"].to_numpy() == data["cve_eval"]).all():
         raise ValueError("C1-R predictions not aligned with the Study C test set")
@@ -216,7 +173,6 @@ def final() -> dict:
     h4_row = tests[f"H4_{best_deep}_vs_xgboost"]
     h4 = {"best_deep": best_deep, "H4_supported": bool(h4_row["pr_auc_ci_low"] <= 0),
           "gbm_significantly_better": bool(h4_row["pr_auc_ci_high"] < 0)}
-
     means, stds = g.mean(), g.std(ddof=0)
     for m_name in MODELS:
         m = {f"{k}_mean": means.loc[m_name, k] for k in metrics}
@@ -233,8 +189,6 @@ def final() -> dict:
                        metrics=m, artifacts=sorted(OUTPUT_DIR.glob("c3_*")) if is_summary else None,
                        tags={"protocol": "v2"})
     return {"summary": summary, "tests": tests_df, "h4": h4}
-
-
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     parser = argparse.ArgumentParser()

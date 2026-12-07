@@ -1,37 +1,20 @@
-"""B5-M (exploratory) - monthly drift on the B5 design.
-
-Pre-registered in the Study C addendum. Same B5 models (train year N, 365-day
-KEV label, CVSS + text, 10 seeds) and test years; the margin GBM PR-AUC minus
-CVSS v3 PR-AUC (tie-broken, same seeds) is computed per test publication month.
-Months with < 3 positives are dropped (count reported). Decay per N = slope of
-the margin on months since the end of year N, with a bootstrap CI over months.
-The registered B5 result remains the H5 test.
-
-Usage:  python -m src.models.b5_monthly
-"""
-
 import logging
 import zlib
 from pathlib import Path
-
 import numpy as np
 import pandas as pd
 from sklearn.metrics import average_precision_score
-
 from src.features import FeatureBuilder, load_l1
 from src.models.b2_kev import make_gbm
 from src.models.b5_drift import LAST_TEST_YEAR, MAX_GAP, TRAIN_YEARS, horizon_label, year_slice
 from src.models.baselines import SEEDS, tie_broken_rank
-
 logger = logging.getLogger(__name__)
 OUTPUT_DIR = Path("outputs")
 MIN_POSITIVES = 3
 N_BOOT = 2000
 
-
 def run() -> dict:
     from src.tracking import log_experiment
-
     df = load_l1()
     rows, n_dropped = [], 0
     for N in TRAIN_YEARS:
@@ -59,7 +42,6 @@ def run() -> dict:
                          "margin": g - c})
     monthly = pd.DataFrame(rows)
     monthly.to_csv(OUTPUT_DIR / "b5m_monthly.csv", index=False)
-
     slopes = []
     rng = np.random.default_rng(0)
     for N, part in monthly.groupby("train_year"):
@@ -81,8 +63,6 @@ def run() -> dict:
                             for r in slopes.itertuples() for k in ("_slope_per_year", "_ci_low", "_ci_high")},
                    artifacts=sorted(OUTPUT_DIR.glob("b5m_*")), tags={"exploratory": "true"})
     return {"monthly": monthly, "slopes": slopes, "n_dropped": n_dropped}
-
-
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     out = run()

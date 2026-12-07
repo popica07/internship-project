@@ -1,24 +1,7 @@
-"""D5 - stability and agreement; decides H6. Design: Study D addendum (c0a3ee1).
-
-H6 (SHAP and LIME disagree materially): per E-rand CVE, Kendall tau-b between
-|TreeSHAP| and |LIME| over all 69 features (M-XGB, seed 0). Median over
-E-rand, 95% CI by bootstrap over instances (2,000). Supported if the CI upper
-bound < 0.5; not supported if the lower bound >= 0.5; inconclusive otherwise.
-
-Secondary: E-top, E-kev, M-LR; top-5 feature and sign agreement; tau over the
-three group attributions. Noise ceilings: LIME seeds 0-9 on the first 200
-E-rand CVEs; TreeSHAP across XGBoost model seeds 0-9 on E-rand; SHAP-LIME vs
-LIME-LIME tau by Wilcoxon.
-
-Usage:  python -m src.explainability.stability   (after D2)
-"""
-
 import logging
-
 import numpy as np
 import pandas as pd
 from scipy.stats import kendalltau, wilcoxon
-
 from src.explainability import common as c, lime_local
 from src.explainability.shap_local import attributions
 from src.models.baselines import SEEDS
@@ -27,10 +10,8 @@ logger = logging.getLogger(__name__)
 OUT = c.OUTPUT_DIR
 N_BOOT, THRESHOLD, TOP_K, N_LIME_STABILITY = 2_000, 0.5, 5, 200
 
-
 def tau_rows(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return np.array([kendalltau(np.abs(x), np.abs(y)).statistic for x, y in zip(a, b)])
-
 
 def top_k_agreement(a: np.ndarray, b: np.ndarray, k: int = TOP_K) -> tuple[np.ndarray, np.ndarray]:
     feat, sign = [], []
@@ -41,25 +22,19 @@ def top_k_agreement(a: np.ndarray, b: np.ndarray, k: int = TOP_K) -> tuple[np.nd
         sign.append(sum(np.sign(x[j]) == np.sign(y[j]) for j in both) / k)
     return np.array(feat), np.array(sign)
 
-
 def group_sum(a: np.ndarray) -> np.ndarray:
     names = c.feature_names()
     return np.stack([a[:, [names.index(f) for f in cols]].sum(axis=1) for cols in c.groups().values()], axis=1)
-
-
 def median_ci(v: np.ndarray, seed: int = 0) -> tuple[float, float, float]:
     rng = np.random.default_rng(seed)
     boots = np.array([np.median(v[rng.integers(0, len(v), len(v))]) for _ in range(N_BOOT)])
     return float(np.median(v)), float(np.quantile(boots, 0.025)), float(np.quantile(boots, 0.975))
-
-
 def verdict(low: float, high: float) -> str:
     if high < THRESHOLD:
         return "SUPPORTED (material disagreement)"
     if low >= THRESHOLD:
         return "NOT SUPPORTED"
     return "INCONCLUSIVE"
-
 
 def lime_seed_stability(X: pd.DataFrame) -> np.ndarray:
     path = c.CACHE_DIR / "d5_lime_seeds.pkl"
@@ -68,8 +43,6 @@ def lime_seed_stability(X: pd.DataFrame) -> np.ndarray:
     W = np.stack([lime_local.explain("xgboost", X, lime_seed=s)[0] for s in SEEDS])
     pd.to_pickle(W, path)
     return W
-
-
 def shap_seed_stability(X: pd.DataFrame) -> np.ndarray:
     path = c.CACHE_DIR / "d5_shap_seeds.pkl"
     if path.exists():
@@ -77,8 +50,6 @@ def shap_seed_stability(X: pd.DataFrame) -> np.ndarray:
     P = np.stack([c.shap_values("xgboost", X, seed=s) for s in SEEDS])
     pd.to_pickle(P, path)
     return P
-
-
 def run() -> dict:
     from src.tracking import log_experiment
 
@@ -105,7 +76,6 @@ def run() -> dict:
     agreement.to_csv(OUT / "d5_shap_vs_lime.csv", index=False)
     h6 = agreement[agreement.primary].iloc[0]
     h6_verdict = verdict(h6.tau_ci_low, h6.tau_ci_high)
-
     d = c.data()
     e_rand = sets["E-rand"]
     sub = e_rand[:N_LIME_STABILITY]
@@ -127,12 +97,10 @@ def run() -> dict:
     ])
     ceilings["wilcoxon_shaplime_vs_limelime_p"] = [float(w.pvalue), np.nan, float(w.pvalue)]
     ceilings.to_csv(OUT / "d5_noise_ceilings.csv", index=False)
-    # top-5 feature agreement within each explainer (stability of what an analyst reads first)
     lime_top = np.mean([top_k_agreement(W[0], W[s])[0] for s in range(1, len(SEEDS))])
     shap_top = np.mean([top_k_agreement(P[0], P[s])[0] for s in range(1, len(SEEDS))])
     pd.DataFrame({"tau_shap_lime": per_instance[("xgboost", "E-rand")], "tau_shap_seeds": shap_shap},
                  index=d["cve_eval"][e_rand]).to_csv(OUT / "d5_per_instance_tau_erand.csv")
-
     h6_row = {"statistic": "median Kendall tau-b |TreeSHAP| vs |LIME|, M-XGB, E-rand",
               "median": h6.tau_median, "ci_low": h6.tau_ci_low, "ci_high": h6.tau_ci_high,
               "threshold": THRESHOLD, "verdict": h6_verdict, "lime_top5_self_agreement": lime_top,
@@ -147,8 +115,6 @@ def run() -> dict:
                             "wilcoxon_p": float(w.pvalue), "lime_top5_self": lime_top, "shap_top5_seed": shap_top},
                    artifacts=sorted(OUT.glob("d5_*")), tags={"study": "D", "hypothesis": "H6"})
     return {"agreement": agreement, "h6": h6_row, "ceilings": ceilings}
-
-
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     pd.set_option("display.width", 250)
