@@ -622,3 +622,78 @@ detectable effect size stated), and the rendered stimulus set built only from
 **public L1 CVEs** (no internal data). Ethics review (DACS) and CSO approval
 are prerequisites, recorded in the protocol. D6 results are reported as "not
 yet collected" until real sessions take place.
+
+## Study C addendum 3 — C7 L3 robustness sweeps (registered 2026-12-07, before any C7 model)
+
+**Why now:** the locked evaluation protocol says `misconfig_scale` "is swept
+in C7", and the L3 formula's weights and `noise_level` were declared
+sweepable. C7 was never run. C4's clean-vs-noisy L3 check was empty because
+`noise_level` = 0. Studies A–D are otherwise complete. Nothing below has been
+run, except a check that relabelling the stored L3 findings from their
+components reproduces `priority_score` exactly (max |diff| 1e-16, labels
+100% equal).
+
+**Status: exploratory and descriptive, no hypothesis. L3 is SIMULATED.**
+Results are reported separately from L1 and never as evidence about real
+data. The question is how much the C4 L3 conclusions depend on choices made
+when writing the label formula:
+
+- all features recover the label (PR-AUC 0.998);
+- neither finding-only nor context-only features suffice (about 0.39 each).
+
+**Fixed design (all sweeps):**
+
+- Data: the stored L3 findings (39,989) and assets, relabelled with
+  `src/simulator/labeller.py` under each configuration. The estate itself is
+  not regenerated.
+- Target, model and splits as in C4 L3:
+  - target: High or Critical;
+  - XGBoost defaults, finding-only / context-only / all features;
+  - 10 grouped-by-asset 80/20 splits, seeds 0–9.
+- Metrics: PR-AUC (primary, as everywhere), P@100, ROC-AUC. Mean ± std over
+  splits.
+- **Threshold policy:**
+  - "recalibrated": the thresholds are the score quantiles that reproduce the
+    default class sizes (Low 54.11 / Medium 40.31 / High 5.22 / Critical
+    0.36%), so the positive rate stays at 5.58%;
+  - "fixed": the default thresholds 0.545 / 0.420 / 0.285, reported for
+    class sizes only.
+
+  The protocol requires one or the other, because thresholds and scales are
+  coupled. Models are trained under "recalibrated" only.
+
+**Descriptive, for every configuration:** class sizes under both threshold
+policies; the shortcut, AMI(`source_layer`; label); and the share of L2
+findings among High/Critical.
+
+**C7a — cross-layer balance.** `misconfig_scale` ∈ {0.25, 0.40, 0.55
+(default), 0.70, 0.85, 1.00}. 1.00 is the original, unscaled formula.
+
+**C7b — label noise.** `noise_level` ∈ {0, 0.05, 0.10, 0.20, 0.30, 0.40},
+default formula.
+
+- Noise is as implemented: P(a label is bumped to an adjacent class), drawn
+  with seed `[split seed, 7]`.
+- Models are trained on noisy training labels and scored on **clean** test
+  labels (primary: does the model recover the formula through noise?) and on
+  **noisy** test labels (what a real evaluation would see).
+
+**C7c — real vs context weighting.** `real_component_weight` ∈ {0.40, 0.50,
+0.60 (default), 0.70, 0.80}, with the context weight = 1 − real. Default
+`misconfig_scale`, thresholds recalibrated.
+
+**Reading rules, fixed now:**
+
+- **C4's L3 ablation conclusion "holds"** across a sweep if, in every
+  configuration:
+  - "all" exceeds both single-source sets by more than the larger split
+    std;
+  - neither single-source set reaches 0.9.
+- **C7b:** report the noise level at which clean-label PR-AUC falls below
+  0.9, if any. The gap between clean-label and noisy-label scores is
+  reported as the measurement penalty of noisy labels.
+- No configuration is chosen as "best". The default stays the documented
+  formula.
+
+Code `src/models/c7_l3_robustness.py`; outputs `outputs/c7_*`; MLflow runs
+`C7_*` (tag layer=L3_simulated).
