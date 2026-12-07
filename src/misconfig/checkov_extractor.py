@@ -1,17 +1,3 @@
-"""Extract check definitions from a cloned Checkov repository.
-
-Unlike Prowler, Checkov has no metadata files: each check is a Python class
-whose `__init__` sets `id`, `name`, `categories` and `supported_resources`,
-so they are recovered by parsing the AST (more robust than regex against the
-several call styles in the repo). Graph checks are YAML/JSON instead, with a
-`metadata:` block.
-
-Important for A3: Checkov's open-source repo ships essentially **no
-severities** (they live in the commercial Bridgecrew platform). Severity is
-therefore recorded as None here, and `categories` is the only usable
-criticality-ish signal on the Checkov side.
-"""
-
 import ast
 import json
 import logging
@@ -22,7 +8,6 @@ from tqdm import tqdm
 
 logger = logging.getLogger(__name__)
 
-# Terraform-style resource prefixes, longest first so `azurerm_` wins over `azure`.
 _RESOURCE_PREFIXES = (
     "azurerm_",
     "alicloud_",
@@ -43,7 +28,6 @@ _RESOURCE_PREFIXES = (
 
 
 def _resolve(node: ast.AST, local_vars: dict[str, ast.AST], depth: int = 0):
-    """Best-effort static evaluation of an AST node into a Python value."""
     if depth > 5 or node is None:
         return None
     if isinstance(node, ast.Constant):
