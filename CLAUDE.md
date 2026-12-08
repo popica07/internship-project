@@ -1025,6 +1025,44 @@ housekeeping.
     - parser `src/explainability/d6_responses.py`, with 10 tests run on a
       FAKE sample in `tests/fixtures/d6/`;
     - participant texts in `reports/d6_participant_materials.md`.
+- **D6 sessions started 2026-12-07** with 12 CSO engineers (2 per Latin-square
+  group), all approvals in place.
+  - **Forms built by script, not by hand:**
+    - `scripts/d6_forms/make_apps_script.py` generates
+      `outputs/d6_forms/Code.gs` from the blueprint. It checks a simulated
+      export header against the parser before writing.
+    - Google's 6-minute script limit stopped the first build, so the build
+      now resumes item by item.
+    - Each live form has 252 items. In a mock run, resumed builds were
+      identical to one-shot builds.
+  - **Deviation: labels on the block items.** The blueprint gave no end
+    labels for B*.1–B*.7. They use "not at all" / "extremely" (Jian et
+    al.). Responses are still numeric 1–7.
+  - **Fix: a typo in the practice answers.** T05 read "The ebm" because
+    `str.capitalize()` lowercases the rest of the string. Fixed in
+    `human_study.py` and `d6_training_answers.md`.
+  - **Analysis code written before any real data was seen:**
+    - `src/explainability/d6_analysis.py` implements protocol §7 and
+      amendment 1. It reuses `friedman_nemenyi` and `wilcoxon_pair` from
+      `statistical.py`.
+    - It is tested on the FAKE fixture only (`tests/test_d6_analysis.py`).
+    - The command `--sample` prints and writes nothing.
+  - **Deviation (2026-12-08, before any outcome analysis): group 2
+    replaced.**
+    - **What happened:** both group 2 participants failed both training
+      checks. T01 was answered No (key Yes), T02 Yes (key No). Both are
+      excluded per the registered rule.
+    - **Why replace:** that left group 2 empty and broke the Latin-square
+      balance. Two replacement participants are recruited for group 2.
+    - **What is kept:** the excluded pair's answers are kept unmodified in
+      `data/raw/d6/excluded/` and reported as excluded.
+    - **Sensitivity analysis:** the pair is put back in, labelled.
+    - **Seen before deciding:** only the registered exclusion fields,
+      timestamps and answer-distribution checks. No outcome comparison.
+  - **Data-quality notes from the same check, not exclusion criteria:**
+    - G3-P01 gave the same Q1 answer on all 24 cards.
+    - 6 of the first 8 participants reported role "Other" and < 2 years of
+      triage experience. Report this as a sample limitation.
 - **D6 cannot be run here.** It needs CSO engineers. A protocol was written
   (`reports/d6_human_study_protocol.md`) along with a public-CVE materials
   generator. No participant data exists, and none is simulated.

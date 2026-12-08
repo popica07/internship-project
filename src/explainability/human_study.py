@@ -253,7 +253,7 @@ def _training_answers(t: pd.DataFrame) -> None:
         top = r.T1_in_top100_ebm if f == "F4" else r.T1_in_top100_xgb
         model = "the EBM" if f == "F4" else "the model"
         lines += [f"## {r.training_id} — {FORMATS[f]} ({r.cve_id})", "",
-                  f"- **Q1:** {'Yes' if top else 'No'}. {model.capitalize()} "
+                  f"- **Q1:** {'Yes' if top else 'No'}. {model[0].upper() + model[1:]} "
                   f"{'puts' if top else 'does not put'} this CVE in its top 100 this month.",
                   f"- **Q2:** {_q2_option(f, r)}." + (" On the No explanation card this is a guess: there is "
                                                      "nothing to read it from." if f == "F0" else ""),
