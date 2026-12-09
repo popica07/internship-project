@@ -58,3 +58,49 @@ def test_q2_baseline_matches_amendment():
     assert b.loc["F0", "always_most_common_accuracy"] == pytest.approx(12 / 24)
     assert b.loc["F2", "always_most_common_accuracy"] == pytest.approx(17 / 24)
     assert b.loc["F4", "always_most_common_accuracy"] == pytest.approx(16 / 24)
+
+
+def _failing_copy(tmp_path, shift_minutes=0):
+    df = pd.read_csv(SAMPLE, dtype=str, keep_default_na=False)
+    t1 = "T01 Q1. Will the model place this CVE in this month's top 100?"
+    t2 = "T02 Q1. Will the model place this CVE in this month's top 100?"
+    df[t1], df[t2] = "No", "Yes"
+    if shift_minutes:
+        df["Timestamp"] = [f"1999/11/15 3:{10 + i:02d}:00 PM EET" for i in range(len(df))]
+    d = tmp_path / "excluded"
+    d.mkdir(exist_ok=True)
+    path = d / "group_1_SAMPLE.csv"
+    df.to_csv(path, index=False)
+    return path
+
+
+def test_excluded_file_only_in_sensitivity(tmp_path):
+    ex = _failing_copy(tmp_path, shift_minutes=1)
+    main = a.analyse([SAMPLE], allow_sample=True, excluded_paths=[ex])
+    sens = a.analyse([SAMPLE], allow_sample=True, excluded_paths=[ex], sensitivity=True)
+    assert main["n_analysed"] == 3
+    assert not main["per_format"].participant.str.contains("-X").any()
+    assert sens["n_analysed"] == 6
+    assert sens["per_format"].participant.str.contains("-X").sum() == 3 * 6
+
+
+def test_excluded_duplicates_of_main_are_ignored(tmp_path):
+    ex = _failing_copy(tmp_path)
+    res = a.analyse([SAMPLE], allow_sample=True, excluded_paths=[ex])
+    assert res["n_total"] == 3
+
+
+def test_not_participants_dropped_and_reported(tmp_path):
+    ts = pd.read_csv(SAMPLE, dtype=str).Timestamp.iloc[0]
+    np_ = tmp_path / "not_participants.csv"
+    pd.DataFrame({"group": [1], "timestamp": [ts], "reason": ["pilot by the researcher"]}).to_csv(np_, index=False)
+    res = a.analyse([SAMPLE], allow_sample=True, not_participants=np_)
+    assert res["n_total"] == 2
+    assert res["dropped"].reason.tolist() == ["pilot by the researcher"]
+
+
+def test_not_participants_unmatched_row_fails(tmp_path):
+    np_ = tmp_path / "not_participants.csv"
+    pd.DataFrame({"group": [1], "timestamp": ["1999/01/01 1:00:00 AM EET"], "reason": ["x"]}).to_csv(np_, index=False)
+    with pytest.raises(ValueError, match="match no response"):
+        a.analyse([SAMPLE], allow_sample=True, not_participants=np_)

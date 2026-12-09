@@ -151,18 +151,58 @@ def trust_calibration(t: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     return per_participant, per_fmt
 
 
-def analyse(paths, allow_sample: bool = False) -> dict:
+def load_all(paths, allow_sample: bool = False, excluded_paths=(), not_participants=None):
+    from src.explainability.d6_responses import read_export
     long = load(paths, allow_sample=allow_sample)
-    p = participants(long)
-    kept = p.index[~p.excluded]
-    long_k = long[long.participant.isin(kept)]
+    seen = set(zip(long.group, long.timestamp))
+    extra = []
+    for path in excluded_paths:
+        x = read_export(path, allow_sample=allow_sample)
+        x = x[[(g, ts) not in seen for g, ts in zip(x.group, x.timestamp)]].copy()
+        x["participant"] = x.participant.str.replace(r"-P(\d+)", r"-X\1", regex=True)
+        extra.append(x)
+    if extra:
+        long = pd.concat([long, *extra], ignore_index=True)
+    dropped = pd.DataFrame(columns=["group", "timestamp", "reason", "participant"])
+    if not_participants is not None and Path(not_participants).exists():
+        np_ = pd.read_csv(not_participants, dtype=str, keep_default_na=False)
+        key = set(zip(np_.group.astype(int), np_.timestamp))
+        hit = [(g, ts) in key for g, ts in zip(long.group, long.timestamp)]
+        found = long.loc[hit, ["group", "timestamp", "participant"]].drop_duplicates()
+        missing = key - set(zip(found.group, found.timestamp))
+        if missing:
+            raise ValueError(f"{not_participants}: rows match no response: {sorted(missing)}")
+        dropped = found.merge(np_.assign(group=np_.group.astype(int)), on=["group", "timestamp"])
+        long = long[[not h for h in hit]]
+    return long, dropped
+
+
+def _results(long: pd.DataFrame, p: pd.DataFrame, keep: pd.Index) -> dict:
+    long_k = long[long.participant.isin(keep)]
     t = trials(long_k)
     m = per_format(long_k, t)
-    results = {"participants": p, "n_total": len(p), "n_excluded": int(p.excluded.sum()),
-               "per_format": m, "trials": t, "q2_baseline": q2_baseline(), "reliance": reliance(t)}
-    results["calibration_participant"], results["calibration_format"] = trust_calibration(t)
-    results["tests"] = {k: compare(m, k) for k in MEASURES}
-    return results
+    res = {"participants": p, "n_total": len(p), "n_excluded": int(len(p) - len(keep)), "n_analysed": len(keep),
+           "per_format": m, "trials": t, "q2_baseline": q2_baseline(), "reliance": reliance(t)}
+    res["calibration_participant"], res["calibration_format"] = trust_calibration(t)
+    res["tests"] = {k: compare(m, k) for k in MEASURES}
+    return res
+
+
+def analyse(paths, allow_sample: bool = False, excluded_paths=(), not_participants=None,
+            sensitivity: bool = False) -> dict:
+    long, dropped = load_all(paths, allow_sample, excluded_paths, not_participants)
+    p = participants(long)
+    p["source"] = np.where(p.index.str.contains("-X"), "excluded file", "main file")
+    if sensitivity:
+        training_only = ((p.CONSENT1 == "Yes") & (p.CONSENT2 == "Yes") & (p.cards_completed >= 18)
+                         & (p.training_checks_failed >= 2))
+        keep = p.index[~p.excluded | training_only]
+    else:
+        keep = p.index[~p.excluded & p.source.eq("main file")]
+    res = _results(long, p, keep)
+    res["dropped"] = dropped
+    res["analysis"] = "sensitivity: training-check exclusions put back" if sensitivity else "registered"
+    return res
 
 
 def summary_table(res: dict) -> pd.DataFrame:
@@ -199,7 +239,7 @@ def write(res: dict, out: Path = OUT) -> None:
 def report(res: dict) -> None:
     pd.set_option("display.width", 250, "display.max_columns", 40)
     print(f"participants: {res['n_total']}, excluded: {res['n_excluded']}, analysed: {res['n_total'] - res['n_excluded']}")
-    print(res["participants"][["ROLE", "EXP", "cards_completed", "training_checks_failed", "excluded"]].to_string())
+    print(res["participants"][["source", "ROLE", "EXP", "cards_completed", "training_checks_failed", "excluded"]].to_string())
     print("\nper-format means (participant-level, mean and std):")
     print(summary_table(res).round(3).to_string())
     for k, r in res["tests"].items():
@@ -213,19 +253,56 @@ def report(res: dict) -> None:
     print(res["calibration_format"].round(3).to_string())
 
 
+def log_mlflow(res: dict, sens: dict) -> None:
+    from src.tracking import log_experiment
+    metrics = {"n_participants": res["n_total"], "n_excluded": res["n_excluded"], "n_analysed": res["n_analysed"],
+               "n_dropped_not_participants": len(res["dropped"])}
+    for k, r in res["tests"].items():
+        metrics[f"{k}_friedman_p"] = r["friedman_p"]
+        for f, v in r["vs_control"].iterrows():
+            metrics[f"{k}_{f}_vs_F0_p_holm"] = v.p_holm
+            metrics[f"{k}_{f}_vs_F0_rank_biserial"] = v.rank_biserial
+    for f, row in summary_table(res).iterrows():
+        for k in MEASURES:
+            metrics[f"{k}_{f}_mean"] = row[f"{k}_mean"]
+    for k, r in sens["tests"].items():
+        metrics[f"sensitivity_{k}_friedman_p"] = r["friedman_p"]
+    metrics["sensitivity_n_analysed"] = sens["n_analysed"]
+    arts = sorted(OUT.glob("d6_*.csv"))
+    log_experiment("D6", params={"primary": PRIMARY, "control": CONTROL, "n_boot": N_BOOT,
+                                 "protocol": "d6_human_study_protocol.md + amendment 1"},
+                   metrics=metrics, artifacts=arts, tags={"data": "REAL participants"}, run_name="D6_human_study")
+
+
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description="D6 analysis (protocol section 7, amendment 1)")
     ap.add_argument("paths", nargs="+")
     ap.add_argument("--sample", action="store_true", help="fake fixture only; prints, writes nothing")
+    ap.add_argument("--excluded-dir", default=str(ROOT / "data" / "raw" / "d6" / "excluded"))
+    ap.add_argument("--not-participants", default=str(ROOT / "data" / "raw" / "d6" / "not_participants.csv"))
     a = ap.parse_args(argv)
-    res = analyse(a.paths, allow_sample=a.sample)
+    excluded = sorted(Path(a.excluded_dir).glob("group_*.csv")) if not a.sample else []
+    kw = dict(allow_sample=a.sample, excluded_paths=excluded, not_participants=None if a.sample else a.not_participants)
+    res = analyse(a.paths, **kw)
+    if len(res["dropped"]):
+        print("dropped (not participants):")
+        print(res["dropped"].to_string(index=False))
     report(res)
+    sens = analyse(a.paths, sensitivity=True, **kw)
+    print(f"\nSENSITIVITY (training-check exclusions put back, n = {sens['n_analysed']}):")
+    for k, r in sens["tests"].items():
+        print(f"  {k}: Friedman p = {r['friedman_p']:.4g}; Holm p vs F0: "
+              + ", ".join(f"{f} {v:.3g}" for f, v in r["vs_control"].p_holm.items()))
     if not a.sample:
         groups = sorted(res["participants"].index.str.extract(r"^G(\d)")[0].astype(int).unique())
         if groups != list(range(1, 7)):
             print(f"\nNOTE: only groups {groups} present; the Latin square is incomplete.", file=sys.stderr)
         write(res)
-        print("\nwrote outputs/d6_*.csv")
+        res["dropped"].to_csv(OUT / "d6_dropped_not_participants.csv", index=False)
+        summary_table(sens).to_csv(OUT / "d6_sensitivity_summary.csv")
+        tests_table(sens).to_csv(OUT / "d6_sensitivity_tests.csv", index=False)
+        log_mlflow(res, sens)
+        print("\nwrote outputs/d6_*.csv and logged the run to MLflow")
 
 
 if __name__ == "__main__":

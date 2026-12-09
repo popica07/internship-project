@@ -1063,7 +1063,38 @@ housekeeping.
     - G3-P01 gave the same Q1 answer on all 24 cards.
     - 6 of the first 8 participants reported role "Other" and < 2 years of
       triage experience. Report this as a sample limitation.
-- **D6 cannot be run here.** It needs CSO engineers. A protocol was written
+- **D6 RESULT (2026-12-09).**
+  - **Sample:** 14 responses. 2 were excluded by the training-check rule
+    (the group 2 pair, replaced), leaving 12 analysed, 2 per group, all
+    24/24 cards answered.
+  - **Primary, Q1 forward simulation: NOT SUPPORTED, underpowered.**
+    - Accuracy was 0.48–0.60 for every format; Friedman p = 0.84; every
+      Holm p vs F0 = 1.0.
+    - Every format is at or below the 0.58 of always answering "No".
+      Engineers said "Yes" on 66% of cards against 42% in the key, so they
+      over-predict what the model flags.
+    - The what-if card states the answer, yet scored 0.60.
+    - This is the protocol §8 negative result: n = 12 detects only
+      d_z ≥ 0.91.
+  - **Exploratory:**
+    - *Trust:* higher with EBM (Q4, Holm p = 0.016), LIME (Q4, 0.033) and
+      SHAP (block trust, 0.038).
+    - *Preference:* every format is preferred over none (Holm p
+      0.002–0.04).
+    - *Understanding:* no difference (Friedman p = 0.48).
+    - *Calibration:* trust is uncorrelated with whether the model was
+      right (|ρ| ≤ 0.19).
+    - **Reading: explanations are liked and trusted, not understood.**
+  - **Sensitivity** (excluded pair put back, n = 14): the primary null
+    holds, and the trust and preference effects partly lose significance.
+    Treat them as fragile.
+  - **Caveats:**
+    - 9 of the 12 report < 2 years of triage experience.
+    - G3-P01 gave the same Q1 answer on all 24 cards.
+    - G1-P01, submitted before the links went out, was confirmed by the
+      researcher as a colleague's real response, not the pilot.
+  - Outputs `outputs/d6_*.csv`; notebook `D6_human_study.ipynb` §6; MLflow
+    run `D6_human_study`. A protocol was written
   (`reports/d6_human_study_protocol.md`) along with a public-CVE materials
   generator. No participant data exists, and none is simulated.
 
@@ -1101,7 +1132,7 @@ probabilities are needed.
 **C7 (2026-12-07, L3 simulated):** "both finding and context are needed" is
 robust to every formula choice; which half matters more is set by the weights,
 not discovered. Noisy labels barely hurt learning, but halve measured PR-AUC.
-**STUDY D IS COMPLETE except D6 data collection** (D1–D5 run 2026-11-25,
+**STUDY D IS COMPLETE** (D1–D5 run 2026-11-25,
 pre-registered c0a3ee1; Deviations Log "Study D").
 - **H6 supported:** SHAP and LIME disagree, median τ 0.350 [0.344, 0.354].
 - **The SHAP background matters:** `cvss_version` falls from 51% to 15% of
@@ -1110,12 +1141,12 @@ pre-registered c0a3ee1; Deviations Log "Study D").
   is 28× the current value (L1).
 - **D4:** EBM ≈ RuleFit ≈ LR ≈ EPSS-PIT, and a depth-3 optimal tree is far
   worse. No price of interpretability, because LR is already transparent.
-- **D6:** protocol and materials are ready (`reports/d6_human_study_protocol.md`,
-  `outputs/d6_*`). It needs about 12 CSO engineers and approval. **No
-  participant data exists.**
+- **D6 (run 2026-12-09, 12 CSO engineers):** no format improves forward
+  simulation (Q1 Friedman p = 0.84; underpowered). Explanations raise trust
+  and are preferred over none, but do not improve understanding, and trust
+  stays uncalibrated.
 
-**Next:** run D6 with participants if approved; otherwise report it as
-designed, not run. Then the thesis draft, due mid-December.
+**ALL EXPERIMENTS COMPLETE.** **Next:** the thesis draft, due mid-December.
 
 **Read before writing any Study B/C code:**
 - `reports/evaluation_protocol.md` — locked metrics, splits, EPSS rule
@@ -1181,7 +1212,7 @@ from CISA KEV. See `src/misconfig/normaliser.py` for the severity mapping and
 - [x] D3: counterfactuals (DiCE on L3, EPSS trigger on L1)
 - [x] D4: interpretable models (EBM, RuleFit, GOSDT)
 - [x] D5: stability and agreement (H6 supported)
-- [ ] D6: human study (protocol, amendment 1, cards, forms blueprint and parser done; participants not yet run)
+- [x] D6: human study (12 CSO engineers; H-primary not supported, underpowered; trust/preference up, understanding not)
 
 **Update this checklist as experiments complete.**
 
