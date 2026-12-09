@@ -12,7 +12,6 @@ def style(ax):
     for side in ("top", "right", "left"): ax.spines[side].set_visible(False)
     ax.spines["bottom"].set_color(GRID); ax.tick_params(axis="x", colors=INK2, labelsize=7.5); ax.tick_params(axis="y", length=0)
 
-# ---- overview of all 17 methods
 names = {"C1R:logreg": "Logistic regression", "C1R:xgboost": "XGBoost", "C1R:lightgbm": "LightGBM",
          "C1R:catboost": "CatBoost", "C1R:random_forest": "Random forest", "C1R:decision_tree": "Decision tree",
          "C2:lgbm_lambdamart": "LambdaMART (LightGBM)", "C2:xgb_lambdamart": "LambdaMART (XGBoost)",
@@ -38,7 +37,6 @@ ax.legend(handles=[Patch(color=BLUE, label="C1 classical"), Patch(color=AQUA, la
 ax.set_title("Study C: all models on the same test set (309 KEV in 226,463 CVEs)", fontsize=9.5, color=INK, loc="left", pad=8)
 fig.tight_layout(); fig.savefig(f"{S}/c_overview.png", facecolor=SURF); plt.close(fig)
 
-# ---- ablation (XGBoost and LR)
 a = pd.read_csv(f"{P}/outputs/c4_l1_results_by_seed.csv")
 a = a[a.kind == "ablation"]
 label = {"all": "All features", "cvss+epss": "CVSS + EPSS", "text+epss": "Text + EPSS", "epss": "EPSS only",

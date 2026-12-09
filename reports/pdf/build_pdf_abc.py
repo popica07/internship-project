@@ -1,4 +1,3 @@
-"""Progress report PDF: Studies A, B and C, mapped against the internship plan."""
 import os
 import sys
 
@@ -85,7 +84,6 @@ def status(word):
     return Paragraph(f'<font color="{c.hexval()}"><b>{word}</b></font>', S["cell"])
 
 
-
 def verdict(word):
     c = {"Supported": GOOD, "Not supported": TODO, "Partly": PART, "Pending": INK2}[word]
     return Paragraph(f'<font color="{c.hexval()}"><b>{word}</b></font>', S["cell"])
@@ -101,7 +99,6 @@ story += [
     Spacer(1, 8),
 ]
 
-# ---------------------------------------------------------------- 1. summary
 story += [P("1. Summary", "h1")]
 story += [callout(
     "<b>Studies A, B and C are complete.</b> Study A built and audited the data. Study B tested whether machine "
@@ -127,7 +124,6 @@ story += [table([
     ["Are the probabilities usable?", "Yes", "Near-calibrated raw; Platt scaling repairs the rest (C5)"],
 ], [4.6 * cm, 3.6 * cm, 8.8 * cm])]
 
-# ---------------------------------------------------------------- 2. plan alignment
 story += [P("2. Alignment with the internship plan", "h1"),
           P("Each element of the internship plan, mapped to what Studies A–C delivered. Items marked "
             "<i>Partly</i> or <i>Not yet</i> are addressed in Study D or listed for discussion (section 8).")]
@@ -157,7 +153,6 @@ story += [table([
      "Catalogs (A2), severity disagreement (A3), simulated estate (A5) and an exploratory model on it (C4, reported separately)."],
 ], [5.6 * cm, 1.8 * cm, 9.6 * cm])]
 
-# ---------------------------------------------------------------- 3. Study A
 story += [P("3. Study A — Data foundation", "h1"),
           P("No Deutsche Bank internal data is available, so the project uses three layers. Real and simulated "
             "results are always reported separately, and labels for prediction come only from CISA KEV.")]
@@ -196,7 +191,6 @@ story += [figure(os.path.join(FIG, "a6_epss_leakage.png"), 13.5,
                  "Figure 2. Present-day EPSS (orange) has already seen exploitation activity; EPSS as of the split date "
                  "(blue) has not. All models use point-in-time EPSS only.")]
 
-# ---------------------------------------------------------------- 4. Study B
 story += [P("4. Study B — Exploitation prediction and baselines", "h1"),
           P("<b>Setup (pre-registered, used unchanged in Study C).</b> Train on CVEs published before 1 January 2023 "
             "and test on later ones; data are never shuffled. Each CVE is scored with what an analyst could know when "
@@ -242,7 +236,6 @@ story += [P("The common 'CVSS ≥ 7' rule catches 85% of exploited CVEs but requ
             "chosen on a validation year was unstable because 2022 contains only 39 exploited CVEs — the same problem "
             "that shaped Study C's selection protocol.", "cap")]
 
-# ---------------------------------------------------------------- 5. Study C
 story += [PageBreak(), P("5. Study C — Model comparison", "h1"),
           P("<b>Design.</b> Every model uses Study B's data, features, labels and test set, so all numbers are directly "
             "comparable. Hyperparameters are chosen on a time-ordered validation fold, never on test; each selected "
@@ -336,7 +329,6 @@ story += bullets([
     "<b>CVSS v3 is in the bottom group on every metric</b>, so the Study B conclusion holds across all models.",
 ])
 
-# ---------------------------------------------------------------- 6. hypotheses
 story += [P("6. Pre-registered hypotheses — scorecard", "h1")]
 story += [table([
     ["#", "Hypothesis", "Verdict", "Evidence"],
@@ -352,7 +344,6 @@ story += [P("Four of the six decided hypotheses failed or held only in part. The
             "the negative results (no gain from boosting, ranking objectives or deep learning) are themselves the "
             "practical answer to 'which method is most suitable'.", "cap")]
 
-# ---------------------------------------------------------------- 7. rigour
 story += [P("7. Rigour, threats to validity and deviations", "h1")]
 story += bullets([
     "<b>Pre-registration:</b> the protocol and H1–H6 were locked before any model; Study B and two Study C addenda "
@@ -373,7 +364,6 @@ story += bullets([
     "launched November 2021); smaller search budgets for the deep models, fixed in advance from a speed test.",
 ])
 
-# ---------------------------------------------------------------- 8. next steps
 story += [KeepTogether([P("8. Next steps and points for discussion", "h1"),
           P("Study D (explainability) is next, to be pre-registered before it runs. Prioritised against the "
             "1 February 2027 deadline:")])]
